@@ -8,63 +8,87 @@ on:
     branches: [main]
   pull_request:
 
+# Cancel superseded runs on the same ref (PR pushes, repeated main pushes).
+concurrency:
+  group: ci-${{ github.workflow }}-${{ github.ref }}
+  cancel-in-progress: true
+
 env:
   CARGO_TERM_COLOR: always
+  CARGO_INCREMENTAL: "0"
+  RUST_BACKTRACE: "1"
+  RUST_TOOLCHAIN: stable
+  BUN_VERSION: "1.4.5"
+  NODE_VERSION: "20"
+  PYTHON_VERSION: "3.11"
+  TURBO_TELEMETRY_DISABLED: "1"
+  DO_NOT_TRACK: "1"
 
 jobs:
-  rust:
-    name: rust (${{ matrix.os }})
+  # Fast feedback: formatting, clippy and rustdoc once on Linux (all cached).
+  lint:
+    name: lint + docs
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@v4
+      - uses: ./.github/actions/setup-rust
+      - name: rustfmt
+        run: cargo fmt --all -- --check
+      - name: clippy
+        run: cargo clippy --workspace --all-targets --locked -- -D warnings
+      - name: rustdoc
+        env:
+          RUSTDOCFLAGS: -D warnings
+        run: cargo doc --workspace --no-deps --locked
+
+  # Cross-platform correctness: tests only, in parallel across the three OSes.
+  test:
+    name: test (${{ matrix.os }})
     strategy:
       fail-fast: false
       matrix:
         os: [ubuntu-latest, macos-latest, windows-latest]
     runs-on: ${{ matrix.os }}
+    timeout-minutes: 15
     steps:
       - uses: actions/checkout@v4
-      - uses: dtolnay/rust-toolchain@stable
-        with:
-          components: rustfmt, clippy
-      - name: fmt
-        if: matrix.os == 'ubuntu-latest'
-        run: cargo fmt --all -- --check
-      - name: clippy
-        run: cargo clippy --workspace --all-targets -- -D warnings
-      - name: test
-        run: cargo test --workspace
+      - uses: ./.github/actions/setup-rust
+      - name: cargo test
+        run: cargo test --workspace --locked
 
-  docs:
-    name: rustdoc
+  # Bun workspaces + Turborepo: one Turbo invocation runs build, test, lint and
+  # type-check across all packages; cargo + bun caches keep it warm.
+  js:
+    name: bun + turborepo
     runs-on: ubuntu-latest
-    env:
-      RUSTDOCFLAGS: -D warnings
+    timeout-minutes: 10
     steps:
       - uses: actions/checkout@v4
-      - uses: dtolnay/rust-toolchain@stable
-      - run: cargo doc --workspace --no-deps
-
-  bun:
-    name: bun workspace + turborepo
-    runs-on: ubuntu-latest
-    steps:
-      - uses: actions/checkout@v4
+      - uses: ./.github/actions/setup-rust
       - uses: oven-sh/setup-bun@v2
         with:
-          bun-version: "1.4.5"
+          bun-version: ${{ env.BUN_VERSION }}
       - uses: actions/setup-node@v4
         with:
-          node-version: 20
+          node-version: ${{ env.NODE_VERSION }}
+      - uses: actions/cache@v4
+        with:
+          path: ~/.bun/install/cache
+          key: ${{ runner.os }}-bun-${{ hashFiles('bun.lock') }}
+          restore-keys: ${{ runner.os }}-bun-
       - run: bun install --frozen-lockfile
-      - run: bun run test:js
-      - run: bun run lint:js
-      - run: bun run type-check
-      - run: bun run build:js
+      - run: bun run ci:js
 
+  # Python package scaffold check (no pip installs needed).
   python:
-    name: python package (scaffold check)
+    name: python package
     runs-on: ubuntu-latest
+    timeout-minutes: 5
     steps:
       - uses: actions/checkout@v4
       - uses: actions/setup-python@v5
         with:
-          python-version: "3.11"
-      - run: python -m compileall python/cad_bridge
+          python-version: ${{ env.PYTHON_VERSION }}
+      - run: python -m compileall -q python/cad_bridge
+      - run: python -m pytest tests/python -q

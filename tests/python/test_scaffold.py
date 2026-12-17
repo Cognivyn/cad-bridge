@@ -5,9 +5,15 @@
 # See NOTICE and docs/provenance.md for project provenance.
 
 import pathlib
+import unittest
 
 
-def test_python_package_files_exist():
-    root = pathlib.Path(__file__).resolve().parents[2] / "python" / "cad_bridge"
-    assert (root / "__init__.py").is_file()
-    assert (root / "py.typed").is_file()
+class PythonScaffoldTest(unittest.TestCase):
+    def test_python_package_files_exist(self):
+        root = pathlib.Path(__file__).resolve().parents[2] / "python" / "cad_bridge"
+        self.assertTrue((root / "__init__.py").is_file())
+        self.assertTrue((root / "py.typed").is_file())
+
+
+if __name__ == "__main__":
+    unittest.main()

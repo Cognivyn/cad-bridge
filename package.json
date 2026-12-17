@@ -10,17 +10,21 @@
   "scripts": {
     "build": "turbo run build && cargo build --release -p cad-bridge-cli",
     "build:js": "turbo run build",
-    "test": "turbo run test && cargo test --workspace",
+    "test": "turbo run test && bun run test:rust",
     "test:js": "turbo run test",
     "test:python": "python -m pytest tests/test_fixtures.py -q",
-    "lint": "turbo run lint && cargo clippy --workspace --all-targets -- -D warnings",
+    "lint": "turbo run lint && bun run lint:rust",
     "lint:js": "turbo run lint",
     "type-check": "turbo run type-check",
     "format": "cargo fmt --all",
     "format:check": "cargo fmt --all -- --check",
     "clean": "turbo run clean && cargo clean",
     "check": "bun run format:check && bun run lint && bun run type-check && bun run test",
-    "verify": "bun run check && bun run build"
+    "verify": "bun run check && bun run build",
+    "test:rust": "cargo test --workspace --locked",
+    "lint:rust": "cargo clippy --workspace --all-targets --locked -- -D warnings",
+    "doc:rust": "cargo doc --workspace --no-deps --locked",
+    "ci:js": "turbo run build test lint type-check"
   },
   "devDependencies": {
     "turbo": "^2.11.17"

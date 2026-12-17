@@ -1,0 +1,17 @@
+# SPDX-License-Identifier: MIT OR Apache-2.0
+# Copyright (C) 2026 Cognivyn Infrasys LLP and contributors
+#
+# Shared Rust setup used by every job that compiles Rust crates: pinned stable
+# toolchain with rustfmt + clippy, and cargo registry/target caching.
+name: Setup Rust
+description: Install Rust stable with rustfmt/clippy and restore the cargo cache
+
+runs:
+  using: composite
+  steps:
+    - uses: dtolnay/rust-toolchain@stable
+      with:
+        components: rustfmt, clippy
+    - uses: Swatinem/rust-cache@v2
+      with:
+        cache-on-failure: true

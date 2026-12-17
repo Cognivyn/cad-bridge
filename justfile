@@ -5,12 +5,13 @@ default: test
 
 # Run the full Rust workspace test suite.
 test:
-    cargo test --workspace
+    bun run test:rust
 
-# Type-check, lint and format check.
-check:
+# Format check, Rust lint and docs (what CI's lint job runs).
+lint:
     cargo fmt --all -- --check
-    cargo clippy --workspace --all-targets -- -D warnings
+    bun run lint:rust
+    bun run doc:rust
 
 fmt:
     cargo fmt --all

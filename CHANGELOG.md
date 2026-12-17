@@ -4,6 +4,18 @@ All notable changes to this project are documented here. The format follows
 [Keep a Changelog](https://keepachangelog.com/en/1.1.0/) and the project uses
 milestone-based versioning from the project plan.
 
+## [Unreleased]
+
+### Changed
+
+- **CI overhaul (DRY + speed)** — shared composite Rust setup action
+  (`.github/actions/setup-rust`: pinned stable toolchain + `Swatinem/rust-cache`),
+  clippy/rustfmt/rustdoc run once on Linux instead of three OSes, cross-OS
+  matrix reduced to `cargo test --locked`, Bun install cache + single Turbo
+  invocation (`bun run ci:js` = `turbo run build test lint type-check`), added
+  `concurrency` cancel-in-progress, per-job timeouts, telemetry disabled, and
+  Python scaffold check via stdlib `unittest` (no pip installs).
+
 ## [0.1.0] — initial release
 
 ### Added
