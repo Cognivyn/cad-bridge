@@ -65,6 +65,13 @@ exercise a few edge cases the spec prose leaves open (e.g. final back-references
 that fill the output exactly); the decoder accepts them and rejects only
 genuinely out-of-bounds reads.
 
+### SPLINE scenario selection (R2013+)
+
+ODA spec §20.4.40: the scenario flag becomes 1 when the knot parameter is
+Custom (15) or the spline has no fit data, otherwise 2. Scenario 1 stores
+control points and knots; `num_fit_pts` is a DXF-only field there and is not
+read from the stream. Real R2018 drawings exercise both scenarios.
+
 ### BRMR back-reference sources
 
 BRMR builds its parent map from soft-owner (`350`) and hard-owner (`360`)
