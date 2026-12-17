@@ -1,7 +1,7 @@
 {
   "name": "cad-bridge",
   "version": "0.1.0",
-  "description": "Pure-Rust DWG to DXF converter \u00e2\u20ac\u201d Node.js API (napi-rs)",
+  "description": "Pure-Rust DWG to DXF converter - Node.js API (napi-rs)",
   "license": "MIT OR Apache-2.0",
   "author": "Cognivyn Infrasys LLP and contributors",
   "main": "index.js",
@@ -28,5 +28,21 @@
   },
   "devDependencies": {
     "@napi-rs/cli": "^3.12.0"
+  },
+  "keywords": [
+    "dwg",
+    "dxf",
+    "cad",
+    "converter",
+    "rust",
+    "napi-rs",
+    "autocad"
+  ],
+  "homepage": "https://github.com/Cognivyn/cad-bridge#readme",
+  "bugs": {
+    "url": "https://github.com/Cognivyn/cad-bridge/issues"
+  },
+  "engines": {
+    "node": ">=20"
   }
 }

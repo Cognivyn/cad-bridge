@@ -69,7 +69,7 @@ jobs:
               - 'crates/cad-bridge-node/**'
             python:
               - 'python/**'
-              - 'tests/python/**'
+              - 'tests/**'
               - 'pyproject.toml'
 
   # Fast feedback: formatting, clippy and rustdoc once on Linux (all cached).

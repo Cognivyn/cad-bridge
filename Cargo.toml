@@ -19,6 +19,9 @@ version = "0.1.0"
 edition = "2021"
 license = "MIT OR Apache-2.0"
 repository = "https://github.com/Cognivyn/cad-bridge"
+homepage = "https://github.com/Cognivyn/cad-bridge"
+keywords = ["dwg", "dxf", "cad", "converter", "rust"]
+categories = ["command-line-utilities", "encoding", "parser-implementations", "graphics"]
 
 [workspace.dependencies]
 cad-bridge-core = { path = "crates/cad-bridge-core" }

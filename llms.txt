@@ -1,0 +1,48 @@
+# cad-bridge
+
+> cad-bridge is a pure-Rust, dual-licensed (MIT OR Apache-2.0) DWG to DXF converter: it reads DWG files from R13 (AC1012) through R2018 (AC1032) and writes ASCII DXF (R12–R2018). It has zero third-party runtime dependencies, runs fully offline, and is written clean-room from the ODA Open Design Specification for .dwg files and the Autodesk DXF Reference.
+
+## Key facts
+
+- **Repository:** https://github.com/Cognivyn/cad-bridge
+- **License:** MIT OR Apache-2.0 (dual, choose either) — safe for commercial and MIT-licensed projects.
+- **Input:** DWG R13 (AC1012), R14 (AC1014), R2000 (AC1015), R2004 (AC1018), R2007 (AC1021), R2010 (AC1024), R2013 (AC1027), R2018 (AC1032); read-only.
+- **Output:** ASCII DXF R12–R2018 with `ACADVER` matching the source DWG. Binary DXF, DWG writing and PDF plotting are out of scope (`--pdf` returns `Unsupported`).
+- **Runtime dependencies:** none in the pure-Rust core (standard library only); no telemetry, no network calls, no file uploads.
+- **Supported entities/objects (DXF output):** LINE, CIRCLE, ARC, LWPOLYLINE, POLYLINE_2D/VERTEX_2D, TEXT, MTEXT, INSERT, BLOCK, ENDBLK, SEQEND, POINT, ELLIPSE, SPLINE, SOLID, TRACE, 3DFACE, HATCH (edge/polyline paths, pattern lines, gradient block), DIMENSION (ordinate, linear, aligned, 3-point angular, 2-line angular, radius, diameter), ATTRIB/ATTDEF; tables LAYER, LTYPE, STYLE, BLOCK_HEADER; DICTIONARY.
+- **Known limitations:** unsupported entity types (VIEWPORT, LAYOUT, LEADER, MLINE, XLINE, RAY, 3DSOLID, …) and class objects (type >= 500) are skipped in DXF output (their handles/owners are still decoded); VPORT/VIEW/UCS tables are emitted empty.
+- **BRMR:** Back-Reference Mirror Recovery repairs missing `330` owner handles from unique parent back-references and abstains when ambiguous or parentless.
+- **CLI:** `cad-bridge` (alias `cb`) with `convert`, `audit`, `info`; deterministic, non-interactive; exit codes 0 success, 1 parse error, 2 audit failure, 3 I/O error; JSON output on stdout.
+- **Bindings:** Node.js (napi-rs) and Python (PyO3/maturin) are scaffolded; the CLI and Rust crates are usable today.
+
+## Quick start
+
+```sh
+# Build the CLI from source
+cargo build --release -p cad-bridge-cli
+
+# Convert DWG to DXF with a JSON audit report on stdout
+./target/release/cad-bridge convert plan.dwg --dxf plan.dxf --audit
+
+# Inspect metadata or audit owner handles as JSON
+./target/release/cad-bridge info plan.dwg --json
+./target/release/cad-bridge audit plan.dwg --json
+```
+
+## Documentation
+
+- [README](https://github.com/Cognivyn/cad-bridge/blob/main/README.md): overview, status, supported versions, FAQ, development commands
+- [CLI reference and JSON schemas](https://github.com/Cognivyn/cad-bridge/blob/main/docs/cli.md): commands, flags, stdout/stderr contract, exit codes
+- [Architecture](https://github.com/Cognivyn/cad-bridge/blob/main/docs/architecture.md): the 5-stage pipeline
+- [BRMR](https://github.com/Cognivyn/cad-bridge/blob/main/docs/brmr.md): owner-handle recovery rules
+- [Specification notes](https://github.com/Cognivyn/cad-bridge/blob/main/docs/spec-notes.md): interoperability notes and known limitations
+- [Validation](https://github.com/Cognivyn/cad-bridge/blob/main/docs/validation.md): results on real-world R2018 drawings
+- [Provenance and licensing](https://github.com/Cognivyn/cad-bridge/blob/main/docs/provenance.md): spec-to-module map and clean-room rules
+- [Agent guide](https://github.com/Cognivyn/cad-bridge/blob/main/AGENTS.md): repository guidance for AI coding agents
+- [Changelog](https://github.com/Cognivyn/cad-bridge/blob/main/CHANGELOG.md)
+
+## Optional
+
+- [Contributing](https://github.com/Cognivyn/cad-bridge/blob/main/CONTRIBUTING.md): development workflow, DCO sign-off, hooks
+- [Security](https://github.com/Cognivyn/cad-bridge/blob/main/SECURITY.md): private vulnerability reporting
+- [NOTICE](https://github.com/Cognivyn/cad-bridge/blob/main/NOTICE): attribution and trademark notice

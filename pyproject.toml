@@ -5,10 +5,28 @@ build-backend = "maturin"
 [project]
 name = "cad-bridge"
 version = "0.1.0"
-description = "Pure-Rust DWG to DXF converter with Python bindings"
+description = "Pure-Rust DWG to DXF converter with Python bindings (MIT OR Apache-2.0)"
 requires-python = ">=3.10"
 license = { text = "MIT OR Apache-2.0" }
 readme = "README.md"
+authors = [{ name = "Cognivyn Infrasys LLP and contributors" }]
+keywords = ["dwg", "dxf", "cad", "converter", "rust"]
+classifiers = [
+    "Development Status :: 3 - Alpha",
+    "License :: OSI Approved :: MIT License",
+    "License :: OSI Approved :: Apache Software License",
+    "Operating System :: OS Independent",
+    "Programming Language :: Python :: 3",
+    "Programming Language :: Rust",
+    "Topic :: Scientific/Engineering",
+]
+
+[project.urls]
+Homepage = "https://github.com/Cognivyn/cad-bridge#readme"
+Repository = "https://github.com/Cognivyn/cad-bridge"
+Issues = "https://github.com/Cognivyn/cad-bridge/issues"
+Documentation = "https://github.com/Cognivyn/cad-bridge/blob/main/docs/cli.md"
+Changelog = "https://github.com/Cognivyn/cad-bridge/blob/main/CHANGELOG.md"
 
 [tool.maturin]
 manifest-path = "crates/cad-bridge-python/Cargo.toml"

@@ -22,6 +22,18 @@ milestone-based versioning from the project plan.
   and Python jobs only run when their paths change (or when CI itself changes),
   avoiding unnecessary matrix runs; added `lefthook validate` to the JS job and
   fixed the Python job to use stdlib `unittest` (no pytest install).
+- **Agent-ready surfaces** — `AGENTS.md` (canonical agent guide),
+  `CLAUDE.md` (imports `AGENTS.md`), `llms.txt` (llmstxt.org summary) and
+  `docs/cli.md` (CLI contract, JSON output schemas and exit codes).
+- **AI/SEO metadata** — README FAQ and quick start, Cargo
+  keywords/categories/homepage, npm and PyPI package metadata, GitHub topics.
+
+### Changed
+
+- **CLI JSON output** — `info --json` emits a machine-readable JSON document
+  (`file`, `version`, `release`, `sections`, `objects`); `audit --json` is
+  accepted explicitly; `convert --audit` without `--dxf` writes the JSON audit
+  report to stderr so stdout remains a valid DXF stream.
 
 ### Changed
 

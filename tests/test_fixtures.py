@@ -75,3 +75,21 @@ def test_cli_exit_codes(tmp_path):
     assert res.returncode == 0
     assert "version:" in res.stdout
     assert "sections:" in res.stdout
+    # info --json is machine-readable
+    res = subprocess.run([exe, "info", FIXTURES[0], "--json"], capture_output=True, text=True)
+    assert res.returncode == 0
+    info = json.loads(res.stdout)
+    assert info["version"].startswith("AC")
+    assert info["release"].startswith("R")
+    assert isinstance(info["sections"], list)
+    assert info["objects"]["total"] >= 0
+    # audit --json prints the same JSON report
+    res = subprocess.run([exe, "audit", FIXTURES[0], "--json"], capture_output=True, text=True)
+    assert res.returncode in (0, 2), res.stderr
+    report = json.loads(res.stdout)
+    assert "missing_owner_handles" in report
+    # convert --audit without --dxf keeps stdout a clean DXF stream
+    res = subprocess.run([exe, "convert", FIXTURES[0], "--audit"], capture_output=True, text=True)
+    assert res.returncode in (0, 2), res.stderr
+    assert res.stdout.startswith("0\nSECTION\n")
+    json.loads(res.stderr)

@@ -3,6 +3,14 @@
 Pure-Rust **DWG → DXF** converter with CLI, Node.js (napi-rs) and Python
 (PyO3 + maturin) APIs.
 
+**cad-bridge** converts AutoCAD DWG drawings from **R13 (AC1012) through R2018
+(AC1032)** into **ASCII DXF** (R12–R2018) with zero third-party runtime
+dependencies, no network calls and no telemetry. It is an independent
+clean-room implementation written from the public ODA Open Design
+Specification for .dwg files and the Autodesk DXF Reference, dual-licensed
+**MIT OR Apache-2.0** so it can be used in commercial and MIT-licensed
+projects.
+
 > **License: MIT OR Apache-2.0** (dual-licensed, choose either). This is an
 > independent implementation written from the public **ODA Open Design
 > Specification for .dwg files** and the **Autodesk DXF Reference** — no
@@ -40,27 +48,109 @@ Pure-Rust **DWG → DXF** converter with CLI, Node.js (napi-rs) and Python
   [`docs/spec-notes.md`](docs/spec-notes.md).
 - PDF plotting (`--pdf`) returns `Unsupported`.
 
-## Install (after M8)
+## Quick start
+
+Build the CLI from source (crates are not yet published — milestone M8):
 
 ```sh
-cargo install cad-bridge-cli   # binary: cad-bridge (alias: cb)
+cargo build --release -p cad-bridge-cli
+./target/release/cad-bridge convert plan.dwg --dxf plan.dxf --audit
+./target/release/cad-bridge info plan.dwg --json
+./target/release/cad-bridge audit plan.dwg --json
 ```
+
+After M8: `cargo install cad-bridge-cli` (binary `cad-bridge`, alias `cb`).
 
 ## CLI
 
 ```sh
 cad-bridge convert plan.dwg --dxf plan.dxf --audit
-cad-bridge audit plan.dwg
-cad-bridge info plan.dwg
+cad-bridge audit plan.dwg [--json]
+cad-bridge info plan.dwg [--json]
 ```
 
 Exit codes: `0` success, `1` parse error, `2` audit failure, `3` I/O error.
+`info --json` and `audit` emit machine-readable JSON on stdout; `convert`
+writes DXF to `--dxf` (or stdout), and with `--audit` keeps stdout a clean DXF
+stream by sending the JSON report to stderr when no `--dxf` is given. Full
+contract and JSON shapes: [`docs/cli.md`](docs/cli.md).
 
 ## Supported DWG versions
 
 R13 (AC1012) through R2018 (AC1032), read-only. ASCII DXF output R12–R2018
 (`ACADVER` matches the source DWG). Binary DXF, DWG writing and PDF plotting
 are out of scope for v1.0 (`--pdf` returns `Unsupported`).
+
+## FAQ
+
+### What is cad-bridge?
+
+cad-bridge is a pure-Rust command line tool and library that reads AutoCAD DWG
+files (R13–R2018) and writes ASCII DXF files. It has no third-party runtime
+dependencies, performs no network calls and is dual-licensed MIT OR
+Apache-2.0.
+
+### Which DWG versions can cad-bridge read?
+
+R13 (AC1012), R14 (AC1014), R2000 (AC1015), R2004 (AC1018), R2007 (AC1021),
+R2010 (AC1024), R2013 (AC1027) and R2018 (AC1032). DWG input is read-only;
+writing DWG is out of scope.
+
+### Which entities and objects are converted to DXF?
+
+`LINE`, `CIRCLE`, `ARC`, `LWPOLYLINE`, `POLYLINE_2D`/`VERTEX_2D`, `TEXT`,
+`MTEXT`, `INSERT`, `BLOCK`, `ENDBLK`, `SEQEND`, `POINT`, `ELLIPSE`, `SPLINE`,
+`SOLID`, `TRACE`, `3DFACE`, `HATCH` (edge and polyline paths, pattern lines,
+gradient block), `DIMENSION` (all seven variants), `ATTRIB`/`ATTDEF`, plus
+`LAYER`, `LTYPE`, `STYLE`, `BLOCK_HEADER` and `DICTIONARY` tables. Unsupported
+entities and class objects are skipped in DXF output while their handles and
+owners are still decoded — see
+[`docs/spec-notes.md`](docs/spec-notes.md).
+
+### How do I convert DWG to DXF from the command line?
+
+```sh
+cargo build --release -p cad-bridge-cli
+./target/release/cad-bridge convert plan.dwg --dxf plan.dxf --audit
+```
+
+`--audit` prints a JSON report; exit code `2` signals remaining missing owner
+handles. See [`docs/cli.md`](docs/cli.md) for JSON output and exit codes.
+
+### Is cad-bridge really dependency-free and offline?
+
+Yes. The pure-Rust crates (`core`, `rs`, `lz77`, `bits`, `dwg`, `dxf`, `cli`)
+build from the Rust standard library only. The tool does not call the network,
+does not upload files and contains no telemetry.
+
+### Can I use cad-bridge in a commercial or MIT-licensed project?
+
+Yes. It is dual-licensed **MIT OR Apache-2.0**, at your option, and contains no
+third-party source code — see [`NOTICE`](NOTICE) and
+[`docs/provenance.md`](docs/provenance.md). cad-bridge is not affiliated with
+or endorsed by the Open Design Alliance or Autodesk, Inc.
+
+### Does cad-bridge repair broken DWG files?
+
+It repairs missing `330` owner handles with **BRMR** (Back-Reference Mirror
+Recovery), which recovers an owner only when exactly one parent back-reference
+exists and abstains when ambiguous or parentless. See
+[`docs/brmr.md`](docs/brmr.md).
+
+### Are the Node.js and Python APIs available?
+
+Not yet. The npm and Python packages are scaffolds; the Node.js binding (M9)
+and Python binding (M10) land after crates.io publication (M8). The CLI and
+Rust crates are usable today.
+
+## For AI agents and LLM crawlers
+
+- [`llms.txt`](llms.txt) — concise project facts, quick start and doc links in
+  the llmstxt.org format.
+- [`AGENTS.md`](AGENTS.md) — repository guidance and invariants for AI coding
+  agents (also imported by [`CLAUDE.md`](CLAUDE.md)).
+- [`docs/cli.md`](docs/cli.md) — non-interactive CLI contract with JSON output
+  schemas for `info --json`, `audit` and `convert --audit`.
 
 ## Repository layout
 
@@ -128,10 +218,13 @@ present.
 
 ## Documentation
 
+- [`docs/cli.md`](docs/cli.md) — CLI reference, JSON output schemas and exit codes
 - [`docs/architecture.md`](docs/architecture.md) — the 5-stage pipeline
 - [`docs/brmr.md`](docs/brmr.md) — back-reference mirror recovery
 - [`docs/spec-notes.md`](docs/spec-notes.md) — specification notes and known limitations
 - [`docs/validation.md`](docs/validation.md) — validation against real-world drawings
+- [`llms.txt`](llms.txt) — machine-readable project summary for LLMs/agents
+- [`AGENTS.md`](AGENTS.md) — guidance for AI coding agents
 
 ## Community and contributing
 

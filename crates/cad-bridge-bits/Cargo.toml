@@ -4,6 +4,9 @@ version.workspace = true
 edition.workspace = true
 license.workspace = true
 repository.workspace = true
+homepage.workspace = true
+keywords.workspace = true
+categories.workspace = true
 description = "Bitstream reader and DWG BITCODE codecs (B/BB/BS/BL/BD/DD/MC/MS/H/CMC)"
 
 [dependencies]

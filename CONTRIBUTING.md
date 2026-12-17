@@ -28,6 +28,8 @@ to the [Code of Conduct](CODE_OF_CONDUCT.md).
 
 ## Development workflow
 
+AI coding agents should read [`AGENTS.md`](AGENTS.md) first.
+
 ```sh
 bun install                  # also installs the lefthook git hooks
 cargo fmt --all -- --check
