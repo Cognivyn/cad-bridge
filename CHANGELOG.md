@@ -6,6 +6,23 @@ milestone-based versioning from the project plan.
 
 ## [Unreleased]
 
+### Added
+
+- **M6 entity coverage** — `SOLID`, `TRACE`, `3DFACE`, `HATCH` (edge and
+  polyline paths, pattern lines, gradient block), `DIMENSION` (ordinate,
+  linear, aligned, 3-point angular, 2-line angular, radius, diameter) and
+  `ATTRIB`/`ATTDEF` decoding and DXF output. Both real-world R2018 validation
+  drawings now decode with 0 decode errors and 0 ezdxf audit errors/fixes.
+- Removed unused dependency warnings from the binding scaffold crates.
+- **lefthook local hooks** (`lefthook.yml`, `scripts/install-hooks.ts`, installed
+  by `bun install`): fast staged-file `pre-commit` checks (rustfmt, JS lint,
+  Python compile) and full `bun run check` on `pre-push`. Works even when a
+  global `core.hooksPath` is configured (pins the repo to `.git/hooks` locally).
+- **CI path filtering** (`dorny/paths-filter` in the `changes` job): Rust, JS
+  and Python jobs only run when their paths change (or when CI itself changes),
+  avoiding unnecessary matrix runs; added `lefthook validate` to the JS job and
+  fixed the Python job to use stdlib `unittest` (no pytest install).
+
 ### Changed
 
 - **CI overhaul (DRY + speed)** — shared composite Rust setup action
@@ -15,19 +32,6 @@ milestone-based versioning from the project plan.
   invocation (`bun run ci:js` = `turbo run build test lint type-check`), added
   `concurrency` cancel-in-progress, per-job timeouts, telemetry disabled, and
   Python scaffold check via stdlib `unittest` (no pip installs).
-
-## [Unreleased]
-
-### Added
-
-- **lefthook local hooks** (`lefthook.yml`, `scripts/install-hooks.ts`, installed
-  by `bun install`): fast staged-file `pre-commit` checks (rustfmt, JS lint,
-  Python compile) and full `bun run check` on `pre-push`. Works even when a
-  global `core.hooksPath` is configured (pins the repo to `.git/hooks` locally).
-- **CI path filtering** (`dorny/paths-filter` in the `changes` job): Rust, JS
-  and Python jobs only run when their paths change (or when CI itself changes),
-  avoiding unnecessary matrix runs; added `lefthook validate` to the JS job and
-  fixed the Python job to use stdlib `unittest` (no pytest install).
 
 ## [0.1.0] — initial release
 

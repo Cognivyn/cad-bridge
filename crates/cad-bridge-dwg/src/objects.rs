@@ -16,9 +16,10 @@
 
 use cad_bridge_bits::{BitError, BitReader};
 use cad_bridge_core::{
-    Arc, Block, BlockHeader, Circle, CmColor, Dictionary, Document, DwgVersion, Ellipse, EndBlk,
-    Entity, EntityCommon, Handle, Insert, Layer, Line, Ltype, LtypeDash, LwPolyline, MText, Object,
-    ObjectKind, Point, Polyline2D, SeqEnd, Spline, Style, Text, Vec3, Vertex2D,
+    Arc, Attribute, Block, BlockHeader, Circle, CmColor, Dictionary, Dimension, DimensionKind,
+    Document, DwgVersion, Ellipse, EndBlk, Entity, EntityCommon, Face3D, Handle, Hatch, HatchEdge,
+    HatchPath, HatchPatternLine, Insert, Layer, Line, Ltype, LtypeDash, LwPolyline, MText, Object,
+    ObjectKind, Point, Polyline2D, SeqEnd, Solid, Spline, Style, Text, Vec3, Vertex2D,
 };
 
 use crate::container::{Container, ContainerError, SectionId};
@@ -91,6 +92,9 @@ const T_LTYPE: u16 = 0x39;
 const T_LWPOLYLINE: u16 = 0x4d;
 const T_ELLIPSE: u16 = 0x23;
 const T_SPLINE: u16 = 0x24;
+const T_SOLID: u16 = 0x1f;
+const T_TRACE: u16 = 0x20;
+const T_HATCH: u16 = 0x4e;
 
 /// DXF name for a fixed object type.
 pub fn type_name(t: u16) -> &'static str {
@@ -114,6 +118,7 @@ pub fn type_name(t: u16) -> &'static str {
         T_POINT => "POINT",
         0x1c => "3DFACE",
         0x1f => "SOLID",
+        0x20 => "TRACE",
         0x22 => "VIEWPORT",
         T_ELLIPSE => "ELLIPSE",
         T_SPLINE => "SPLINE",
@@ -291,6 +296,12 @@ impl<'a> ObjReader<'a> {
         let x = self.read_bd()?;
         let y = self.read_bd()?;
         let z = self.read_bd()?;
+        Ok(Vec3::new(x, y, z))
+    }
+    fn read_3dd(&mut self, default: Vec3) -> Result<Vec3, DwgError> {
+        let x = self.read_dd(default.x)?;
+        let y = self.read_dd(default.y)?;
+        let z = self.read_dd(default.z)?;
         Ok(Vec3::new(x, y, z))
     }
     fn read_2rd(&mut self) -> Result<(f64, f64), DwgError> {
@@ -1655,6 +1666,704 @@ fn decode_dictionary(ctx: &mut ObjReader, _st: &ObjectHeaderState) -> Result<Obj
 }
 
 // ---------------------------------------------------------------------------
+// SOLID / TRACE, 3DFACE, DIMENSION, HATCH, ATTRIB / ATTDEF
+// ---------------------------------------------------------------------------
+
+/// SOLID / TRACE (ODA spec §20.4.35 / §20.4.36).
+fn decode_solid(
+    ctx: &mut ObjReader,
+    common: EntityCommon,
+    is_trace: bool,
+) -> Result<Entity, DwgError> {
+    let thickness = ctx.read_bt()?;
+    let elevation = ctx.read_bd()?;
+    let mut corners = [[0.0f64; 2]; 4];
+    for c in &mut corners {
+        let (x, y) = ctx.read_2rd()?;
+        *c = [x, y];
+    }
+    let extrusion = ctx.read_be()?;
+    let solid = Solid {
+        common,
+        thickness,
+        elevation,
+        corners,
+        extrusion,
+    };
+    Ok(if is_trace {
+        Entity::Trace(solid)
+    } else {
+        Entity::Solid(solid)
+    })
+}
+
+/// 3DFACE (ODA spec §20.4.32).
+fn decode_3dface(ctx: &mut ObjReader, common: EntityCommon) -> Result<Entity, DwgError> {
+    let corners: [Vec3; 4];
+    let invis_flags: i16;
+    if ctx.version < DwgVersion::R2000 {
+        let c1 = ctx.read_3bd()?;
+        let c2 = ctx.read_3bd()?;
+        let c3 = ctx.read_3bd()?;
+        let c4 = ctx.read_3bd()?;
+        corners = [c1, c2, c3, c4];
+        invis_flags = ctx.read_bs()?;
+    } else {
+        let has_no_flags = ctx.read_b()?;
+        let z_is_zero = ctx.read_b()?;
+        let x = ctx.read_rd()?;
+        let y = ctx.read_rd()?;
+        let z = if z_is_zero { 0.0 } else { ctx.read_rd()? };
+        let c1 = Vec3::new(x, y, z);
+        let c2 = ctx.read_3dd(c1)?;
+        let c3 = ctx.read_3dd(c2)?;
+        let c4 = ctx.read_3dd(c3)?;
+        corners = [c1, c2, c3, c4];
+        invis_flags = if has_no_flags { 0 } else { ctx.read_bs()? };
+    }
+    Ok(Entity::Face3D(Face3D {
+        common,
+        corners,
+        invis_flags,
+    }))
+}
+
+/// DIMENSION (ODA spec §20.4.22 common dimension data + §20.4.23–§20.4.29).
+fn decode_dimension(
+    ctx: &mut ObjReader,
+    common: EntityCommon,
+    type_num: u16,
+) -> Result<Entity, DwgError> {
+    if ctx.version >= DwgVersion::R2010 {
+        let _class_version = ctx.read_rc()?;
+    }
+    let extrusion = ctx.read_3bd()?;
+    let (tmx, tmy) = ctx.read_2rd()?;
+    let text_midpt = [tmx, tmy];
+    let elevation = ctx.read_bd()?;
+    let flags1 = ctx.read_rc()?;
+    let user_text = ctx.read_t()?;
+    let text_rotation = ctx.read_bd()?;
+    let horiz_dir = ctx.read_bd()?;
+    let ins_scale = ctx.read_3bd()?;
+    let ins_rotation = ctx.read_bd()?;
+    let mut attachment = 0;
+    let mut lspace_style = 0;
+    let mut lspace_factor = 1.0;
+    let mut act_measurement = 0.0;
+    if ctx.version >= DwgVersion::R2000 {
+        attachment = ctx.read_bs()?;
+        lspace_style = ctx.read_bs()?;
+        lspace_factor = ctx.read_bd()?;
+        act_measurement = ctx.read_bd()?;
+    }
+    let mut flip_arrow1 = false;
+    let mut flip_arrow2 = false;
+    if ctx.version >= DwgVersion::R2007 {
+        let _unknown = ctx.read_b()?;
+        flip_arrow1 = ctx.read_b()?;
+        flip_arrow2 = ctx.read_b()?;
+    }
+    let (cix, ciy) = ctx.read_2rd()?;
+    let clone_ins_pt = [cix, ciy];
+
+    let mut ordinate_flag2 = 0u8;
+    let kind = match type_num {
+        0x14 => {
+            let def_pt = ctx.read_3bd()?;
+            let feature_location_pt = ctx.read_3bd()?;
+            let leader_endpt = ctx.read_3bd()?;
+            ordinate_flag2 = ctx.read_rc()?;
+            DimensionKind::Ordinate {
+                def_pt,
+                feature_location_pt,
+                leader_endpt,
+                flag2: ordinate_flag2,
+            }
+        }
+        0x15 => {
+            let xline1_pt = ctx.read_3bd()?;
+            let xline2_pt = ctx.read_3bd()?;
+            let def_pt = ctx.read_3bd()?;
+            let oblique_angle = ctx.read_bd()?;
+            let dim_rotation = ctx.read_bd()?;
+            DimensionKind::Linear {
+                xline1_pt,
+                xline2_pt,
+                def_pt,
+                oblique_angle,
+                dim_rotation,
+            }
+        }
+        0x16 => {
+            let xline1_pt = ctx.read_3bd()?;
+            let xline2_pt = ctx.read_3bd()?;
+            let def_pt = ctx.read_3bd()?;
+            let oblique_angle = ctx.read_bd()?;
+            DimensionKind::Aligned {
+                xline1_pt,
+                xline2_pt,
+                def_pt,
+                oblique_angle,
+            }
+        }
+        0x17 => {
+            let def_pt = ctx.read_3bd()?;
+            let xline1_pt = ctx.read_3bd()?;
+            let xline2_pt = ctx.read_3bd()?;
+            let center_pt = ctx.read_3bd()?;
+            DimensionKind::Angular3Pt {
+                def_pt,
+                xline1_pt,
+                xline2_pt,
+                center_pt,
+            }
+        }
+        0x18 => {
+            let (ex, ey) = ctx.read_2rd()?;
+            let xline2end_pt = [ex, ey];
+            let xline1start_pt = ctx.read_3bd()?;
+            let xline1end_pt = ctx.read_3bd()?;
+            let xline2start_pt = ctx.read_3bd()?;
+            let def_pt = ctx.read_3bd()?;
+            DimensionKind::Angular2Ln {
+                xline1start_pt,
+                xline1end_pt,
+                xline2start_pt,
+                xline2end_pt,
+                def_pt,
+            }
+        }
+        0x19 => {
+            let def_pt = ctx.read_3bd()?;
+            let first_arc_pt = ctx.read_3bd()?;
+            let leader_len = ctx.read_bd()?;
+            DimensionKind::Radius {
+                def_pt,
+                first_arc_pt,
+                leader_len,
+            }
+        }
+        0x1a => {
+            let first_arc_pt = ctx.read_3bd()?;
+            let def_pt = ctx.read_3bd()?;
+            let leader_len = ctx.read_bd()?;
+            DimensionKind::Diameter {
+                first_arc_pt,
+                def_pt,
+                leader_len,
+            }
+        }
+        _ => {
+            return Err(DwgError::InvalidObject {
+                handle: ctx.obj_handle,
+                msg: "invalid DIMENSION type".to_string(),
+            });
+        }
+    };
+    let dimstyle = ctx.read_hdl()?;
+    let block = ctx.read_hdl()?;
+
+    // DXF group 70: dimension type bits + flags derived from flags1/flag2.
+    let mut flag = flags1 & 0xe0;
+    flag = if flags1 & 1 != 0 {
+        flag & 0x7f
+    } else {
+        flag | 0x80
+    };
+    flag = if flags1 & 2 != 0 {
+        flag | 0x20
+    } else {
+        flag & 0xdf
+    };
+    let base: u8 = match type_num {
+        0x14 => 6,
+        0x15 => 0,
+        0x16 => 1,
+        0x17 => 5,
+        0x18 => 2,
+        0x19 => 4,
+        0x1a => 3,
+        _ => 0,
+    };
+    flag |= base;
+    if type_num == 0x14 {
+        flag = if ordinate_flag2 & 1 != 0 {
+            flag | 0x40
+        } else {
+            flag & 0xbf
+        };
+    }
+    Ok(Entity::Dimension(Dimension {
+        common,
+        type_num,
+        dim_type: flag as i16,
+        extrusion,
+        text_midpt,
+        elevation,
+        user_text,
+        text_rotation,
+        horiz_dir,
+        ins_scale,
+        ins_rotation,
+        attachment,
+        lspace_style,
+        lspace_factor,
+        act_measurement,
+        flip_arrow1,
+        flip_arrow2,
+        clone_ins_pt,
+        kind,
+        dimstyle,
+        block,
+    }))
+}
+
+/// HATCH (ODA spec §20.4.75).
+fn decode_hatch(ctx: &mut ObjReader, common: EntityCommon) -> Result<Entity, DwgError> {
+    if ctx.version >= DwgVersion::R2004 {
+        let is_gradient = ctx.read_bl()?;
+        let _reserved = ctx.read_bl()?;
+        let _gradient_angle = ctx.read_bd()?;
+        let _gradient_shift = ctx.read_bd()?;
+        let _single_color = ctx.read_bl()?;
+        let _gradient_tint = ctx.read_bd()?;
+        let num_colors = ctx.read_bl()?;
+        if !(0..=1000).contains(&num_colors) {
+            return Err(DwgError::InvalidObject {
+                handle: ctx.obj_handle,
+                msg: "invalid HATCH.num_colors".to_string(),
+            });
+        }
+        if is_gradient == 0 && num_colors != 0 {
+            // Real files store the default gradient colours even for a
+            // non-gradient hatch; the count is still authoritative.
+        }
+        for _ in 0..num_colors.max(0) {
+            let _shift = ctx.read_bd()?;
+            let _color = ctx.read_cmc()?;
+        }
+        let _gradient_name = ctx.read_t()?;
+    }
+    let elevation = ctx.read_bd()?;
+    let extrusion = ctx.read_3bd()?;
+    let name = ctx.read_t()?;
+    let solid_fill = ctx.read_b()?;
+    let associative = ctx.read_b()?;
+    let num_paths = ctx.read_bl()?;
+    if !(0..=10_000).contains(&num_paths) {
+        return Err(DwgError::InvalidObject {
+            handle: ctx.obj_handle,
+            msg: "invalid HATCH.num_paths".to_string(),
+        });
+    }
+    let mut paths = Vec::new();
+    let mut has_derived = false;
+    for _ in 0..num_paths {
+        let flag = ctx.read_bl()?;
+        if flag & 4 != 0 {
+            has_derived = true;
+        }
+        let mut edges = Vec::new();
+        let mut polyline = Vec::new();
+        let mut bulges_present = false;
+        let mut closed = false;
+        if flag & 2 == 0 {
+            let num_segs = ctx.read_bl()?;
+            if !(0..=10_000).contains(&num_segs) {
+                return Err(DwgError::InvalidObject {
+                    handle: ctx.obj_handle,
+                    msg: "invalid HATCH.num_segs".to_string(),
+                });
+            }
+            for _ in 0..num_segs {
+                let curve_type = ctx.read_rc()?;
+                match curve_type {
+                    1 => {
+                        let (x1, y1) = ctx.read_2rd()?;
+                        let (x2, y2) = ctx.read_2rd()?;
+                        edges.push(HatchEdge::Line {
+                            start: [x1, y1],
+                            end: [x2, y2],
+                        });
+                    }
+                    2 => {
+                        let (cx, cy) = ctx.read_2rd()?;
+                        let radius = ctx.read_bd()?;
+                        let start_angle = ctx.read_bd()?;
+                        let end_angle = ctx.read_bd()?;
+                        let ccw = ctx.read_b()?;
+                        edges.push(HatchEdge::Arc {
+                            center: [cx, cy],
+                            radius,
+                            start_angle,
+                            end_angle,
+                            ccw,
+                        });
+                    }
+                    3 => {
+                        let (cx, cy) = ctx.read_2rd()?;
+                        let (ex, ey) = ctx.read_2rd()?;
+                        let ratio = ctx.read_bd()?;
+                        let start_angle = ctx.read_bd()?;
+                        let end_angle = ctx.read_bd()?;
+                        let ccw = ctx.read_b()?;
+                        edges.push(HatchEdge::Ellipse {
+                            center: [cx, cy],
+                            endpoint: [ex, ey],
+                            ratio,
+                            start_angle,
+                            end_angle,
+                            ccw,
+                        });
+                    }
+                    4 => {
+                        let degree = ctx.read_bl()?;
+                        let rational = ctx.read_b()?;
+                        let periodic = ctx.read_b()?;
+                        let num_knots = ctx.read_bl()?;
+                        let num_ctrl = ctx.read_bl()?;
+                        if !(0..=10_000).contains(&num_knots) || !(0..=10_000).contains(&num_ctrl) {
+                            return Err(DwgError::InvalidObject {
+                                handle: ctx.obj_handle,
+                                msg: "invalid HATCH spline edge counts".to_string(),
+                            });
+                        }
+                        let mut knots = Vec::with_capacity(num_knots as usize);
+                        for _ in 0..num_knots {
+                            knots.push(ctx.read_bd()?);
+                        }
+                        let mut control_points = Vec::with_capacity(num_ctrl as usize);
+                        for _ in 0..num_ctrl {
+                            let (x, y) = ctx.read_2rd()?;
+                            let w = if rational { Some(ctx.read_bd()?) } else { None };
+                            control_points.push(([x, y], w));
+                        }
+                        let mut fit_points = Vec::new();
+                        let mut start_tangent = None;
+                        let mut end_tangent = None;
+                        if ctx.version >= DwgVersion::R2010 {
+                            let num_fit = ctx.read_bl()?;
+                            if !(0..=10_000).contains(&num_fit) {
+                                return Err(DwgError::InvalidObject {
+                                    handle: ctx.obj_handle,
+                                    msg: "invalid HATCH spline fit points".to_string(),
+                                });
+                            }
+                            for _ in 0..num_fit {
+                                let (x, y) = ctx.read_2rd()?;
+                                fit_points.push([x, y]);
+                            }
+                            if num_fit != 0 {
+                                let (sx, sy) = ctx.read_2rd()?;
+                                let (ex, ey) = ctx.read_2rd()?;
+                                start_tangent = Some([sx, sy]);
+                                end_tangent = Some([ex, ey]);
+                            }
+                        }
+                        edges.push(HatchEdge::Spline {
+                            degree,
+                            rational,
+                            periodic,
+                            knots,
+                            control_points,
+                            fit_points,
+                            start_tangent,
+                            end_tangent,
+                        });
+                    }
+                    _ => {
+                        return Err(DwgError::InvalidObject {
+                            handle: ctx.obj_handle,
+                            msg: "invalid HATCH edge type".to_string(),
+                        });
+                    }
+                }
+            }
+        } else {
+            bulges_present = ctx.read_b()?;
+            closed = ctx.read_b()?;
+            let num_segs = ctx.read_bl()?;
+            if !(0..=10_000).contains(&num_segs) {
+                return Err(DwgError::InvalidObject {
+                    handle: ctx.obj_handle,
+                    msg: "invalid HATCH polyline count".to_string(),
+                });
+            }
+            for _ in 0..num_segs {
+                let (x, y) = ctx.read_2rd()?;
+                let bulge = if bulges_present {
+                    Some(ctx.read_bd()?)
+                } else {
+                    None
+                };
+                polyline.push(([x, y], bulge));
+            }
+        }
+        let num_boundary = ctx.read_bl()?;
+        if !(0..=10_000).contains(&num_boundary) {
+            return Err(DwgError::InvalidObject {
+                handle: ctx.obj_handle,
+                msg: "invalid HATCH.num_boundary_handles".to_string(),
+            });
+        }
+        let boundary_handles = ctx.read_hdl_vec(num_boundary as usize)?;
+        paths.push(HatchPath {
+            flag,
+            bulges_present,
+            closed,
+            edges,
+            polyline,
+            boundary_handles,
+        });
+    }
+    let style = ctx.read_bs()?;
+    let pattern_type = ctx.read_bs()?;
+    let mut angle = 0.0;
+    let mut scale_spacing = 1.0;
+    let mut double_flag = false;
+    let mut pattern_lines = Vec::new();
+    if !solid_fill {
+        angle = ctx.read_bd()?;
+        scale_spacing = ctx.read_bd()?;
+        double_flag = ctx.read_b()?;
+        let num_deflines = ctx.read_bs()?;
+        if !(0..=10_000).contains(&num_deflines) {
+            return Err(DwgError::InvalidObject {
+                handle: ctx.obj_handle,
+                msg: "invalid HATCH.num_deflines".to_string(),
+            });
+        }
+        for _ in 0..num_deflines {
+            let line_angle = ctx.read_bd()?;
+            let base = [ctx.read_bd()?, ctx.read_bd()?];
+            let offset = [ctx.read_bd()?, ctx.read_bd()?];
+            let num_dashes = ctx.read_bs()?;
+            if !(0..=10_000).contains(&num_dashes) {
+                return Err(DwgError::InvalidObject {
+                    handle: ctx.obj_handle,
+                    msg: "invalid HATCH.num_dashes".to_string(),
+                });
+            }
+            let mut dashes = Vec::with_capacity(num_dashes as usize);
+            for _ in 0..num_dashes {
+                dashes.push(ctx.read_bd()?);
+            }
+            pattern_lines.push(HatchPatternLine {
+                angle: line_angle,
+                base,
+                offset,
+                dashes,
+            });
+        }
+    }
+    let pixel_size = if has_derived { ctx.read_bd()? } else { 0.0 };
+    let num_seeds = ctx.read_bl()?;
+    if !(0..=10_000).contains(&num_seeds) {
+        return Err(DwgError::InvalidObject {
+            handle: ctx.obj_handle,
+            msg: "invalid HATCH.num_seeds".to_string(),
+        });
+    }
+    let mut seed_points = Vec::with_capacity(num_seeds as usize);
+    for _ in 0..num_seeds {
+        let (x, y) = ctx.read_2rd()?;
+        seed_points.push([x, y]);
+    }
+    Ok(Entity::Hatch(Hatch {
+        common,
+        elevation,
+        extrusion,
+        name,
+        solid_fill,
+        associative,
+        paths,
+        style,
+        pattern_type,
+        angle,
+        scale_spacing,
+        double_flag,
+        pattern_lines,
+        pixel_size,
+        seed_points,
+    }))
+}
+
+/// ATTRIB / ATTDEF (ODA spec §20.4.4 / §20.4.5).
+fn decode_attribute(
+    ctx: &mut ObjReader,
+    common: EntityCommon,
+    is_attdef: bool,
+) -> Result<Entity, DwgError> {
+    let (
+        elevation,
+        ins_pt,
+        alignment_pt,
+        extrusion,
+        thickness,
+        oblique_angle,
+        rotation,
+        height,
+        width_factor,
+        text_value,
+        generation,
+        horiz_alignment,
+        vert_alignment,
+    ) = if ctx.version < DwgVersion::R2000 {
+        let elevation = ctx.read_bd()?;
+        let (ix, iy) = ctx.read_2rd()?;
+        let ins_pt = Vec3::new(ix, iy, 0.0);
+        let (ax, ay) = ctx.read_2rd()?;
+        let alignment_pt = Vec3::new(ax, ay, 0.0);
+        let extrusion = ctx.read_3bd()?;
+        let thickness = ctx.read_bd()?;
+        let oblique_angle = ctx.read_bd()?;
+        let rotation = ctx.read_bd()?;
+        let height = ctx.read_bd()?;
+        let width_factor = ctx.read_bd()?;
+        let text_value = ctx.read_tv()?;
+        let generation = ctx.read_bs()?;
+        let horiz_alignment = ctx.read_bs()?;
+        let vert_alignment = ctx.read_bs()?;
+        (
+            elevation,
+            ins_pt,
+            alignment_pt,
+            extrusion,
+            thickness,
+            oblique_angle,
+            rotation,
+            height,
+            width_factor,
+            text_value,
+            generation,
+            horiz_alignment,
+            vert_alignment,
+        )
+    } else {
+        let dataflags = ctx.read_rc()?;
+        let elevation = if dataflags & 0x01 == 0 {
+            ctx.read_rd()?
+        } else {
+            0.0
+        };
+        let (ix, iy) = ctx.read_2rd()?;
+        let ins_pt = Vec3::new(ix, iy, 0.0);
+        let alignment_pt = if dataflags & 0x02 == 0 {
+            let (ax, ay) = ctx.read_2dd((ix, iy))?;
+            Vec3::new(ax, ay, 0.0)
+        } else {
+            ins_pt
+        };
+        let extrusion = ctx.read_be()?;
+        let thickness = ctx.read_bt()?;
+        let oblique_angle = if dataflags & 0x04 == 0 {
+            ctx.read_rd()?
+        } else {
+            0.0
+        };
+        let rotation = if dataflags & 0x08 == 0 {
+            ctx.read_rd()?
+        } else {
+            0.0
+        };
+        let height = ctx.read_rd()?;
+        let width_factor = if dataflags & 0x10 == 0 {
+            ctx.read_rd()?
+        } else {
+            1.0
+        };
+        let text_value = ctx.read_t()?;
+        let generation = if dataflags & 0x20 == 0 {
+            ctx.read_bs()?
+        } else {
+            0
+        };
+        let horiz_alignment = if dataflags & 0x40 == 0 {
+            ctx.read_bs()?
+        } else {
+            0
+        };
+        let vert_alignment = if dataflags & 0x80 == 0 {
+            ctx.read_bs()?
+        } else {
+            0
+        };
+        (
+            elevation,
+            ins_pt,
+            alignment_pt,
+            extrusion,
+            thickness,
+            oblique_angle,
+            rotation,
+            height,
+            width_factor,
+            text_value,
+            generation,
+            horiz_alignment,
+            vert_alignment,
+        )
+    };
+    let is_locked = if ctx.version >= DwgVersion::R2010 {
+        ctx.read_rc()? != 0
+    } else {
+        false
+    };
+    let style = ctx.read_hdl()?;
+    let mut mtext_type = 1u8;
+    if ctx.version >= DwgVersion::R2018 {
+        mtext_type = ctx.read_rc()?;
+        if mtext_type > 1 {
+            return Err(DwgError::InvalidObject {
+                handle: ctx.obj_handle,
+                msg: "multi-line ATTRIB/ATTDEF not supported".to_string(),
+            });
+        }
+    }
+    let tag = ctx.read_t()?;
+    let field_length = ctx.read_bs()?;
+    let flags = ctx.read_rc()?;
+    let lock_position = if ctx.version >= DwgVersion::R2007 {
+        ctx.read_b()?
+    } else {
+        false
+    };
+    let mut prompt = String::new();
+    if is_attdef {
+        if ctx.version >= DwgVersion::R2010 {
+            let _keep_duplicate_records = ctx.read_rc()?;
+        }
+        prompt = ctx.read_t()?;
+    }
+    Ok(Entity::Attribute(Attribute {
+        common,
+        is_attdef,
+        elevation,
+        ins_pt,
+        alignment_pt,
+        extrusion,
+        thickness,
+        oblique_angle,
+        rotation,
+        height,
+        width_factor,
+        text_value,
+        generation,
+        horiz_alignment,
+        vert_alignment,
+        style,
+        tag,
+        prompt,
+        flags,
+        field_length,
+        lock_position,
+        is_locked,
+        mtext_type,
+    }))
+}
+
+// ---------------------------------------------------------------------------
 // Entity dispatch
 // ---------------------------------------------------------------------------
 
@@ -1736,6 +2445,15 @@ fn decode_entity(
             common: common.clone(),
         })),
         T_SPLINE => ObjectKind::Entity(decode_spline(ctx, common.clone())?),
+        T_SOLID | T_TRACE => {
+            ObjectKind::Entity(decode_solid(ctx, common.clone(), type_num == T_TRACE)?)
+        }
+        0x1c => ObjectKind::Entity(decode_3dface(ctx, common.clone())?),
+        0x14..=0x1a => ObjectKind::Entity(decode_dimension(ctx, common.clone(), type_num)?),
+        T_HATCH => ObjectKind::Entity(decode_hatch(ctx, common.clone())?),
+        T_ATTRIB | T_ATTDEF => {
+            ObjectKind::Entity(decode_attribute(ctx, common.clone(), type_num == T_ATTDEF)?)
+        }
         _ => ObjectKind::Unknown {
             type_num,
             name: type_name(type_num).to_string(),

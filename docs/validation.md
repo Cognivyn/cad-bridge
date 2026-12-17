@@ -28,16 +28,28 @@ The files are not redistributed with this repository.
 
 ## Entity coverage observed
 
-Emitted to DXF (model space): `LINE`, `ARC`, `CIRCLE`, `ELLIPSE`, `LWPOLYLINE`,
-`POLYLINE`/`VERTEX`/`SEQEND`, `SPLINE`, `TEXT`, `MTEXT`, `INSERT`.
+Emitted to DXF (model space and blocks): `LINE`, `ARC`, `CIRCLE`, `ELLIPSE`,
+`LWPOLYLINE`, `POLYLINE`/`VERTEX`/`SEQEND`, `SPLINE`, `TEXT`, `MTEXT`,
+`INSERT`, `SOLID`, `HATCH`, `DIMENSION`, `ATTDEF`/`ATTRIB`.
 
 Decoded for handle/owner graph but not yet emitted (see
 [`spec-notes.md`](spec-notes.md)):
 
-- plan-1: `SOLID` 1,815, `HATCH` 333, `DIMENSION` 301, `ATTDEF` 7,
-  `VIEWPORT` 4, `LAYOUT` 3, class objects 580.
-- plan-2: `DIMENSION` 163, `HATCH` 135, `SOLID` 38, `VIEWPORT` 6, `LAYOUT` 3,
-  class objects 299.
+- plan-1: `VIEWPORT` 4, `LAYOUT` 3, class objects 580.
+- plan-2: `VIEWPORT` 6, `LAYOUT` 3, class objects 299.
+
+## Second pass (entity coverage)
+
+After adding `SOLID`/`TRACE`, `3DFACE`, `HATCH`, `DIMENSION` (all variants) and
+`ATTRIB`/`ATTDEF`, both drawings decode with **0 decode errors** and still
+audit in ezdxf with **0 errors / 0 fixes**:
+
+- plan-1 model space: `LINE` 9,303, `LWPOLYLINE` 1,967, `ARC` 1,710, `MTEXT`
+  522, `HATCH` 327, `DIMENSION` 269, `INSERT` 246, `SOLID` 197, `CIRCLE` 182,
+  `TEXT` 81, `SPLINE` 61.
+- plan-2 model space: `LWPOLYLINE` 1,118, `LINE` 755, `CIRCLE` 553,
+  `DIMENSION` 93, `MTEXT` 98, `HATCH` 59, `INSERT` 51, `SOLID` 36, `TEXT` 22,
+  `ELLIPSE` 6, `ARC` 2.
 
 ## Regression found
 

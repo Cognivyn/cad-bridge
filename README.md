@@ -24,7 +24,7 @@ Pure-Rust **DWG → DXF** converter with CLI, Node.js (napi-rs) and Python
 | M3 | Common entity + core entities → DXF | done |
 | M4 | Blocks + symbol tables | done |
 | M5 | BRMR audit + `--audit` | done |
-| M6 | HATCH, SPLINE, ELLIPSE, DIMENSION | partial (SPLINE/ELLIPSE done; HATCH/DIMENSION pending) |
+| M6 | HATCH, SPLINE, ELLIPSE, DIMENSION | done (plus SOLID/TRACE/3DFACE/ATTRIB/ATTDEF) |
 | M7 | Integration + structural test harness | done (ezdxf audit + unit/snapshot tests) |
 | M8 | Rust v1.0 | pending (crate not yet published) |
 | M9 | Node.js API | pending (after M8) |
@@ -33,9 +33,9 @@ Pure-Rust **DWG → DXF** converter with CLI, Node.js (napi-rs) and Python
 
 ### Known limitations (v0.1 core)
 
-- Unsupported entity types (HATCH, DIMENSION, ATTRIB/ATTDEF, 3DFACE, SOLID,
-  VIEWPORT, LEADER, MLINE, XLINE, RAY, 3DSOLID, …) and class objects (type
-  >= 500) are skipped in DXF output; their handles/owners are still decoded.
+- Unsupported entity types (VIEWPORT, LAYOUT, LEADER, MLINE, XLINE, RAY,
+  3DSOLID, …) and class objects (type >= 500) are skipped in DXF output; their
+  handles/owners are still decoded.
 - VPORT/VIEW/UCS tables are emitted empty; see
   [`docs/spec-notes.md`](docs/spec-notes.md).
 - PDF plotting (`--pdf`) returns `Unsupported`.

@@ -11,9 +11,7 @@ name = "_core"
 crate-type = ["cdylib", "rlib"]
 
 [dependencies]
-cad-bridge-core.workspace = true
-cad-bridge-dwg.workspace = true
-cad-bridge-dxf.workspace = true
+# Binding dependencies are added when the implementation lands (M9/M10).
 
 [features]
 python = []
