@@ -28,9 +28,13 @@ convert input out:
 info input:
     cargo run --release -p cad-bridge-cli -- info {{input}}
 
-# Install JS workspace dependencies (Bun workspaces).
+# Install JS workspace dependencies (Bun workspaces) and lefthook git hooks.
 install:
     bun install
+
+# Install only the lefthook git hooks.
+hooks:
+    bun scripts/install-hooks.ts
 
 # JS package checks via Turborepo (native binding build is M9).
 node-test:

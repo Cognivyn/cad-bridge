@@ -13,6 +13,10 @@ concurrency:
   group: ci-${{ github.workflow }}-${{ github.ref }}
   cancel-in-progress: true
 
+permissions:
+  contents: read
+  pull-requests: read
+
 env:
   CARGO_TERM_COLOR: always
   CARGO_INCREMENTAL: "0"
@@ -25,9 +29,54 @@ env:
   DO_NOT_TRACK: "1"
 
 jobs:
+  # Single source of truth for "did this language change?" so each CI job only
+  # runs when its inputs changed. Local lefthook hooks already catch most
+  # issues before push; CI verifies the changed surfaces (and everything when
+  # the workflow itself changes).
+  changes:
+    name: changed paths
+    runs-on: ubuntu-latest
+    timeout-minutes: 3
+    outputs:
+      ci: ${{ steps.filter.outputs.ci }}
+      rust: ${{ steps.filter.outputs.rust }}
+      js: ${{ steps.filter.outputs.js }}
+      python: ${{ steps.filter.outputs.python }}
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+      - uses: dorny/paths-filter@v3
+        id: filter
+        with:
+          filters: |
+            ci:
+              - '.github/workflows/ci.yml'
+              - '.github/actions/**'
+            rust:
+              - 'crates/**'
+              - 'Cargo.toml'
+              - 'Cargo.lock'
+              - 'fuzz/**'
+              - 'fixtures/**'
+            js:
+              - 'packages/**'
+              - 'package.json'
+              - 'bun.lock'
+              - 'turbo.json'
+              - 'lefthook.yml'
+              - 'scripts/install-hooks.ts'
+              - 'crates/cad-bridge-node/**'
+            python:
+              - 'python/**'
+              - 'tests/python/**'
+              - 'pyproject.toml'
+
   # Fast feedback: formatting, clippy and rustdoc once on Linux (all cached).
   lint:
     name: lint + docs
+    needs: changes
+    if: needs.changes.outputs.rust == 'true' || needs.changes.outputs.ci == 'true'
     runs-on: ubuntu-latest
     timeout-minutes: 10
     steps:
@@ -45,6 +94,8 @@ jobs:
   # Cross-platform correctness: tests only, in parallel across the three OSes.
   test:
     name: test (${{ matrix.os }})
+    needs: changes
+    if: needs.changes.outputs.rust == 'true' || needs.changes.outputs.ci == 'true'
     strategy:
       fail-fast: false
       matrix:
@@ -61,6 +112,8 @@ jobs:
   # type-check across all packages; cargo + bun caches keep it warm.
   js:
     name: bun + turborepo
+    needs: changes
+    if: needs.changes.outputs.js == 'true' || needs.changes.outputs.ci == 'true'
     runs-on: ubuntu-latest
     timeout-minutes: 10
     steps:
@@ -78,11 +131,14 @@ jobs:
           key: ${{ runner.os }}-bun-${{ hashFiles('bun.lock') }}
           restore-keys: ${{ runner.os }}-bun-
       - run: bun install --frozen-lockfile
+      - run: bunx lefthook validate
       - run: bun run ci:js
 
-  # Python package scaffold check (no pip installs needed).
+  # Python package scaffold check (stdlib only, no pip installs).
   python:
     name: python package
+    needs: changes
+    if: needs.changes.outputs.python == 'true' || needs.changes.outputs.ci == 'true'
     runs-on: ubuntu-latest
     timeout-minutes: 5
     steps:
@@ -91,4 +147,4 @@ jobs:
         with:
           python-version: ${{ env.PYTHON_VERSION }}
       - run: python -m compileall -q python/cad_bridge
-      - run: python -m pytest tests/python -q
+      - run: python -m unittest discover -s tests/python -q

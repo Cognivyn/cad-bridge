@@ -1,0 +1,30 @@
+# SPDX-License-Identifier: MIT OR Apache-2.0
+# Copyright (C) 2026 Cognivyn Infrasys LLP and contributors
+#
+# Local quality gates (installed by `bun install` via the `prepare` script).
+# pre-commit is fast and only runs checks for the staged file types;
+# pre-push runs the full workspace check. CI then only runs jobs for the paths
+# that actually changed.
+
+pre-commit:
+  parallel: true
+  commands:
+    rustfmt:
+      glob: "**/*.rs"
+      run: cargo fmt --all -- --check
+      fail_text: "Rust formatting failed — run `cargo fmt --all`"
+    js-lint:
+      glob: "packages/**/*.js"
+      run: bun run lint:js
+      fail_text: "JS lint failed — run `bun run lint:js`"
+    python-compile:
+      glob: "{python,tests/python}/**/*.py"
+      run: python -m compileall -q python/cad_bridge
+      fail_text: "Python compile failed — check python/cad_bridge"
+
+pre-push:
+  parallel: false
+  commands:
+    check:
+      run: bun run check
+      fail_text: "`bun run check` failed — fix before pushing (or `git push --no-verify` for WIP)"

@@ -96,7 +96,7 @@ no other `cad-bridge-*` crate.
 ## Development
 
 ```sh
-bun install                 # Bun workspaces (installs Turborepo + JS tooling)
+bun install                 # Bun workspaces + Turborepo + lefthook git hooks
 bun run test:js             # turbo run test (JS packages)
 bun run lint:js             # turbo run lint
 bun run type-check          # turbo run type-check
@@ -107,6 +107,11 @@ bun run check               # format:check + lint + type-check + test
 bun run verify              # check + build
 bun run test:python         # pytest + ezdxf audit (needs fixtures/*.dwg)
 ```
+
+`bun install` installs [lefthook](https://github.com/evilmartins/lefthook) git
+hooks: **pre-commit** runs fast staged-file checks (rustfmt, JS lint, Python
+compile) and **pre-push** runs `bun run check`. CI (`.github/workflows/ci.yml`)
+path-filters jobs so only the surfaces that changed are built and tested.
 
 ## Implementation basis
 

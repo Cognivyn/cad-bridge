@@ -29,16 +29,33 @@ to the [Code of Conduct](CODE_OF_CONDUCT.md).
 ## Development workflow
 
 ```sh
+bun install                  # also installs the lefthook git hooks
 cargo fmt --all -- --check
 cargo clippy --workspace --all-targets -- -D warnings
 cargo test --workspace
 RUSTDOCFLAGS="-D warnings" cargo doc --workspace --no-deps
 python -m pytest tests/test_fixtures.py -q   # needs ezdxf
-bun install
 bun run test:js
 bun run lint:js
 bun run type-check
+bun run check                # the same check the pre-push hook runs
 ```
+
+### Git hooks (lefthook)
+
+`bun install` runs `scripts/install-hooks.ts`, which installs the hooks from
+[`lefthook.yml`](lefthook.yml) (using this repo's `.git/hooks` even when a
+global `core.hooksPath` is configured):
+
+- **pre-commit** (fast, staged-file aware): `cargo fmt --check` for changed
+  Rust files, JS lint for changed packages, `compileall` for changed Python.
+- **pre-push**: the full `bun run check` (fmt, clippy, JS type-check/lint/test,
+  Rust tests).
+
+Skip hooks for WIP with `LEFTHOOK=0 git commit …` / `git push --no-verify`;
+never bypass them in CI. CI uses path filters (`.github/workflows/ci.yml` →
+`changes` job) so only the affected jobs run: Rust changes → lint + 3-OS tests,
+JS changes → Bun/Turborepo job, Python changes → compileall/unittest.
 
 Fixtures are user-supplied: place license-cleared `.dwg` files in `fixtures/`
 (git-ignored; see [`fixtures/README.md`](fixtures/README.md)). Do not commit
@@ -52,6 +69,9 @@ customer or confidential drawings.
   ```sh
   git commit -s -m "M3: ..."
   ```
+
+  The pre-commit hook runs automatically; if you need to skip it for a WIP
+  commit use `LEFTHOOK=0 git commit -s -m "…"`.
 
   The sign-off (`Signed-off-by: Name <email>`) certifies you have the right to
   submit the change under MIT OR Apache-2.0 and that it was written from the
