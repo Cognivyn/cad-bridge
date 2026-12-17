@@ -46,20 +46,10 @@ version = "0.1.0"
 [[package]]
 name = "cad-bridge-node"
 version = "0.1.0"
-dependencies = [
- "cad-bridge-core",
- "cad-bridge-dwg",
- "cad-bridge-dxf",
-]
 
 [[package]]
 name = "cad-bridge-python"
 version = "0.1.0"
-dependencies = [
- "cad-bridge-core",
- "cad-bridge-dwg",
- "cad-bridge-dxf",
-]
 
 [[package]]
 name = "cad-bridge-rs"
@@ -68,8 +58,3 @@ version = "0.1.0"
 [[package]]
 name = "cad-bridge-wasm"
 version = "0.1.0"
-dependencies = [
- "cad-bridge-core",
- "cad-bridge-dwg",
- "cad-bridge-dxf",
-]

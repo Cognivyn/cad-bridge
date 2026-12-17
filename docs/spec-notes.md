@@ -72,6 +72,13 @@ Custom (15) or the spline has no fit data, otherwise 2. Scenario 1 stores
 control points and knots; `num_fit_pts` is a DXF-only field there and is not
 read from the stream. Real R2018 drawings exercise both scenarios.
 
+### HATCH default gradient colours
+
+ODA spec §20.4.75: R2004+ HATCH records always carry the gradient-fill block,
+including the colour count and colour entries. Real drawings store the default
+gradient colours (usually 2) even when `is_gradient_fill` is 0; the count is
+authoritative and must be consumed regardless of the flag.
+
 ### BRMR back-reference sources
 
 BRMR builds its parent map from soft-owner (`350`) and hard-owner (`360`)
@@ -83,12 +90,13 @@ links, so they are excluded; `BLOCK_HEADER.entities` (R2004+) and
 
 1. **Unsupported entity types are skipped.** v1.0 implements `LINE`, `CIRCLE`,
    `ARC`, `LWPOLYLINE`, `POLYLINE` (2D) + `VERTEX`/`SEQEND`, `TEXT`, `MTEXT`,
-   `INSERT`, `BLOCK`, `ENDBLK`, `POINT`, `ELLIPSE`, `SPLINE`, plus the `LAYER`,
-   `LTYPE`, `STYLE`, `BLOCK_HEADER`/`BLOCK_RECORD` tables and `DICTIONARY`
-   objects. `HATCH`, `DIMENSION`, `ATTRIB`, `ATTDEF`, `3DFACE`, `SOLID`,
-   `VIEWPORT`, `LEADER`, `MLINE`, `TOLERANCE`, `XLINE`, `RAY`, `REGION`,
-   `3DSOLID`, `BODY`, `MINSERT`, `POLYLINE_3D` are decoded only for their
-   handle/owner graph and are not emitted.
+   `INSERT`, `BLOCK`, `ENDBLK`, `POINT`, `ELLIPSE`, `SPLINE`, `SOLID`, `TRACE`,
+   `3DFACE`, `HATCH`, `DIMENSION` (all seven variants), `ATTRIB`, `ATTDEF`,
+   plus the `LAYER`, `LTYPE`, `STYLE`, `BLOCK_HEADER`/`BLOCK_RECORD` tables and
+   `DICTIONARY` objects. `VIEWPORT`, `LAYOUT`, `LEADER`, `MLINE`, `TOLERANCE`,
+   `XLINE`, `RAY`, `REGION`, `3DSOLID`, `BODY`, `MINSERT`, `POLYLINE_3D`,
+   `SHAPE` and `OLE2FRAME` are decoded only for their handle/owner graph and
+   are not emitted.
 2. **Class objects (type >= 500) are not emitted.** The `AcDb:Classes` section
    is not parsed, so custom/proxy objects are unknown; they are skipped in the
    DXF (and dictionary entries pointing to them are omitted to avoid dangling

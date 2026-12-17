@@ -21,9 +21,10 @@ pub mod version;
 pub use audit::{recover_orphan_owners, BrmrReport};
 pub use color::CmColor;
 pub use document::{
-    Arc, Block, BlockHeader, Circle, Dictionary, Document, Ellipse, EndBlk, Entity, EntityCommon,
+    Arc, Attribute, Block, BlockHeader, Circle, Dictionary, Dimension, DimensionKind, Document,
+    Ellipse, EndBlk, Entity, EntityCommon, Face3D, Hatch, HatchEdge, HatchPath, HatchPatternLine,
     Insert, Layer, Line, Ltype, LtypeDash, LwPolyline, MText, Object, ObjectKind, Point,
-    Polyline2D, SeqEnd, Spline, Style, Text, Vec3, Vertex2D,
+    Polyline2D, SeqEnd, Solid, Spline, Style, Text, Vec3, Vertex2D,
 };
 pub use handle::Handle;
 pub use version::{DwgVersion, UnsupportedVersion};

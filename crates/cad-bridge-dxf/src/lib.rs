@@ -25,8 +25,9 @@ use std::collections::HashMap;
 use std::fmt::Write as _;
 
 use cad_bridge_core::{
-    recover_orphan_owners, BlockHeader, BrmrReport, Dictionary, Document, DwgVersion, Entity,
-    EntityCommon, Layer, Ltype, Object, ObjectKind, Polyline2D, Style, Vec3, Vertex2D,
+    recover_orphan_owners, Attribute, BlockHeader, BrmrReport, Dictionary, Dimension,
+    DimensionKind, Document, DwgVersion, Entity, EntityCommon, Face3D, Hatch, HatchEdge,
+    HatchPatternLine, Layer, Ltype, Object, ObjectKind, Polyline2D, Solid, Style, Vec3, Vertex2D,
 };
 
 /// DXF writer errors.
@@ -1001,6 +1002,24 @@ impl<'a> Writer<'a> {
                 }
                 self.g_extrusion(&e.extrusion);
             }
+            Entity::Solid(e) => {
+                self.emit_solid("SOLID", handle, owner, common, paper, e);
+            }
+            Entity::Trace(e) => {
+                self.emit_solid("TRACE", handle, owner, common, paper, e);
+            }
+            Entity::Face3D(e) => {
+                self.emit_face3d(handle, owner, common, paper, e);
+            }
+            Entity::Dimension(e) => {
+                self.emit_dimension(handle, owner, common, paper, e);
+            }
+            Entity::Hatch(e) => {
+                self.emit_hatch(handle, owner, common, paper, e);
+            }
+            Entity::Attribute(e) => {
+                self.emit_attribute(handle, owner, common, paper, e);
+            }
             Entity::Block(_) | Entity::EndBlk(_) | Entity::SeqEnd(_) => {}
             Entity::Polyline2D(_) => {}
             Entity::Spline(e) => {
@@ -1053,6 +1072,417 @@ impl<'a> Writer<'a> {
                     self.g_point(13, &e.end_tan_vec);
                 }
             }
+        }
+    }
+
+    fn emit_solid(
+        &mut self,
+        name: &str,
+        handle: u64,
+        owner: u64,
+        common: &EntityCommon,
+        paper: bool,
+        e: &Solid,
+    ) {
+        self.begin_entity(name, handle, owner, common, paper);
+        self.g(100, "AcDbTrace");
+        for (i, c) in e.corners.iter().enumerate() {
+            let base = 10 + i as i32;
+            self.g_f64(base, c[0]);
+            self.g_f64(base + 10, c[1]);
+            self.g_f64(base + 20, e.elevation);
+        }
+        if e.thickness != 0.0 {
+            self.g_f64(39, e.thickness);
+        }
+        self.g_extrusion(&e.extrusion);
+    }
+
+    fn emit_face3d(
+        &mut self,
+        handle: u64,
+        owner: u64,
+        common: &EntityCommon,
+        paper: bool,
+        e: &Face3D,
+    ) {
+        self.begin_entity("3DFACE", handle, owner, common, paper);
+        self.g(100, "AcDbFace");
+        for (i, c) in e.corners.iter().enumerate() {
+            self.g_point(10 + i as i32, c);
+        }
+        if e.invis_flags != 0 {
+            self.g(70, e.invis_flags);
+        }
+    }
+
+    fn emit_dimension(
+        &mut self,
+        handle: u64,
+        owner: u64,
+        common: &EntityCommon,
+        paper: bool,
+        e: &Dimension,
+    ) {
+        self.begin_entity("DIMENSION", handle, owner, common, paper);
+        self.g(100, "AcDbDimension");
+        if let Some(bh) = e.block {
+            if let Some(name) = self.block_names.get(&bh).cloned() {
+                self.g(2, name);
+            }
+        }
+        let def_pt = match &e.kind {
+            DimensionKind::Ordinate { def_pt, .. } => *def_pt,
+            DimensionKind::Linear { def_pt, .. } => *def_pt,
+            DimensionKind::Aligned { def_pt, .. } => *def_pt,
+            DimensionKind::Angular3Pt { def_pt, .. } => *def_pt,
+            DimensionKind::Angular2Ln { def_pt, .. } => *def_pt,
+            DimensionKind::Radius { def_pt, .. } => *def_pt,
+            DimensionKind::Diameter { def_pt, .. } => *def_pt,
+        };
+        self.g_point(10, &def_pt);
+        self.g_f64(11, e.text_midpt[0]);
+        self.g_f64(21, e.text_midpt[1]);
+        self.g_f64(31, e.elevation);
+        self.g(70, e.dim_type);
+        if e.attachment != 0 {
+            self.g(71, e.attachment);
+        }
+        if e.lspace_style != 0 {
+            self.g(72, e.lspace_style);
+        }
+        if (e.lspace_factor - 1.0).abs() > 1e-12 {
+            self.g_f64(41, e.lspace_factor);
+        }
+        if e.act_measurement != 0.0 {
+            self.g_f64(42, e.act_measurement);
+        }
+        if !e.user_text.is_empty() {
+            self.g(1, &e.user_text);
+        }
+        if e.text_rotation != 0.0 {
+            self.g_f64(53, deg(e.text_rotation));
+        }
+        if e.horiz_dir != 0.0 {
+            self.g_f64(51, deg(e.horiz_dir));
+        }
+        if e.ins_rotation != 0.0 {
+            self.g_f64(54, deg(e.ins_rotation));
+        }
+        self.g_extrusion(&e.extrusion);
+        match &e.kind {
+            DimensionKind::Ordinate {
+                feature_location_pt,
+                leader_endpt,
+                ..
+            } => {
+                self.g(100, "AcDbOrdinateDimension");
+                self.g_point(13, feature_location_pt);
+                self.g_point(14, leader_endpt);
+            }
+            DimensionKind::Linear {
+                xline1_pt,
+                xline2_pt,
+                dim_rotation,
+                oblique_angle,
+                ..
+            } => {
+                self.g(100, "AcDbAlignedDimension");
+                self.g_point(13, xline1_pt);
+                self.g_point(14, xline2_pt);
+                if *oblique_angle != 0.0 {
+                    self.g_f64(52, deg(*oblique_angle));
+                }
+                self.g(100, "AcDbRotatedDimension");
+                if *dim_rotation != 0.0 {
+                    self.g_f64(50, deg(*dim_rotation));
+                }
+            }
+            DimensionKind::Aligned {
+                xline1_pt,
+                xline2_pt,
+                oblique_angle,
+                ..
+            } => {
+                self.g(100, "AcDbAlignedDimension");
+                self.g_point(13, xline1_pt);
+                self.g_point(14, xline2_pt);
+                if *oblique_angle != 0.0 {
+                    self.g_f64(50, deg(*oblique_angle));
+                }
+            }
+            DimensionKind::Angular3Pt {
+                xline1_pt,
+                xline2_pt,
+                center_pt,
+                ..
+            } => {
+                self.g(100, "AcDb3PointAngularDimension");
+                self.g_point(13, xline1_pt);
+                self.g_point(14, xline2_pt);
+                self.g_point(15, center_pt);
+            }
+            DimensionKind::Angular2Ln {
+                xline1start_pt,
+                xline1end_pt,
+                xline2start_pt,
+                xline2end_pt,
+                ..
+            } => {
+                self.g(100, "AcDb2LineAngularDimension");
+                self.g_point(13, xline1start_pt);
+                self.g_point(14, xline1end_pt);
+                self.g_point(15, xline2start_pt);
+                self.g_f64(16, xline2end_pt[0]);
+                self.g_f64(26, xline2end_pt[1]);
+            }
+            DimensionKind::Radius {
+                first_arc_pt,
+                leader_len,
+                ..
+            } => {
+                self.g(100, "AcDbRadialDimension");
+                self.g_point(15, first_arc_pt);
+                self.g_f64(40, *leader_len);
+            }
+            DimensionKind::Diameter {
+                first_arc_pt,
+                leader_len,
+                ..
+            } => {
+                self.g(100, "AcDbDiametricDimension");
+                self.g_point(15, first_arc_pt);
+                self.g_f64(40, *leader_len);
+            }
+        }
+    }
+
+    fn emit_hatch(
+        &mut self,
+        handle: u64,
+        owner: u64,
+        common: &EntityCommon,
+        paper: bool,
+        e: &Hatch,
+    ) {
+        self.begin_entity("HATCH", handle, owner, common, paper);
+        self.g(100, "AcDbHatch");
+        self.g_f64(10, 0.0);
+        self.g_f64(20, 0.0);
+        self.g_f64(30, e.elevation);
+        self.g_extrusion(&e.extrusion);
+        if !e.name.is_empty() {
+            self.g(2, &e.name);
+        } else if e.solid_fill {
+            self.g(2, "SOLID");
+        }
+        self.g(70, if e.solid_fill { 1 } else { 0 });
+        self.g(71, if e.associative { 1 } else { 0 });
+        self.g(91, e.paths.len());
+        for path in &e.paths {
+            self.g(92, path.flag);
+            if path.flag & 2 == 0 {
+                self.g(93, path.edges.len());
+                for edge in &path.edges {
+                    match edge {
+                        HatchEdge::Line { start, end } => {
+                            self.g(72, 1);
+                            self.g_f64(10, start[0]);
+                            self.g_f64(20, start[1]);
+                            self.g_f64(11, end[0]);
+                            self.g_f64(21, end[1]);
+                        }
+                        HatchEdge::Arc {
+                            center,
+                            radius,
+                            start_angle,
+                            end_angle,
+                            ccw,
+                        } => {
+                            self.g(72, 2);
+                            self.g_f64(10, center[0]);
+                            self.g_f64(20, center[1]);
+                            self.g_f64(40, *radius);
+                            self.g_f64(50, deg(*start_angle));
+                            self.g_f64(51, deg(*end_angle));
+                            self.g(73, if *ccw { 1 } else { 0 });
+                        }
+                        HatchEdge::Ellipse {
+                            center,
+                            endpoint,
+                            ratio,
+                            start_angle,
+                            end_angle,
+                            ccw,
+                        } => {
+                            self.g(72, 3);
+                            self.g_f64(10, center[0]);
+                            self.g_f64(20, center[1]);
+                            self.g_f64(11, endpoint[0]);
+                            self.g_f64(21, endpoint[1]);
+                            self.g_f64(40, *ratio);
+                            self.g_f64(50, deg(*start_angle));
+                            self.g_f64(51, deg(*end_angle));
+                            self.g(73, if *ccw { 1 } else { 0 });
+                        }
+                        HatchEdge::Spline {
+                            degree,
+                            rational,
+                            periodic,
+                            knots,
+                            control_points,
+                            fit_points,
+                            start_tangent,
+                            end_tangent,
+                        } => {
+                            self.g(72, 4);
+                            self.g(94, *degree);
+                            self.g(73, if *rational { 1 } else { 0 });
+                            self.g(74, if *periodic { 1 } else { 0 });
+                            self.g(95, knots.len());
+                            self.g(96, control_points.len());
+                            for k in knots {
+                                self.g_f64(40, *k);
+                            }
+                            for (pt, w) in control_points {
+                                self.g_f64(10, pt[0]);
+                                self.g_f64(20, pt[1]);
+                                if let Some(weight) = w {
+                                    self.g_f64(42, *weight);
+                                }
+                            }
+                            self.g(97, fit_points.len());
+                            for pt in fit_points {
+                                self.g_f64(11, pt[0]);
+                                self.g_f64(21, pt[1]);
+                            }
+                            if let (Some(st), Some(et)) = (start_tangent, end_tangent) {
+                                self.g_f64(12, st[0]);
+                                self.g_f64(22, st[1]);
+                                self.g_f64(13, et[0]);
+                                self.g_f64(23, et[1]);
+                            }
+                        }
+                    }
+                }
+            } else {
+                self.g(72, if path.bulges_present { 1 } else { 0 });
+                self.g(73, if path.closed { 1 } else { 0 });
+                self.g(93, path.polyline.len());
+                for (pt, bulge) in &path.polyline {
+                    self.g_f64(10, pt[0]);
+                    self.g_f64(20, pt[1]);
+                    if let Some(b) = bulge {
+                        self.g_f64(42, *b);
+                    }
+                }
+            }
+            self.g(97, path.boundary_handles.len());
+            for h in &path.boundary_handles {
+                if *h != 0 {
+                    self.g_handle(330, *h);
+                }
+            }
+        }
+        self.g(75, e.style);
+        self.g(76, e.pattern_type);
+        if !e.solid_fill {
+            self.g_f64(52, deg(e.angle));
+            self.g_f64(41, e.scale_spacing);
+            self.g(77, if e.double_flag { 1 } else { 0 });
+            self.g(78, e.pattern_lines.len());
+            for line in &e.pattern_lines {
+                self.emit_hatch_pattern_line(line);
+            }
+        }
+        if e.pixel_size != 0.0 {
+            self.g_f64(47, e.pixel_size);
+        }
+        self.g(98, e.seed_points.len());
+        for pt in &e.seed_points {
+            self.g_f64(10, pt[0]);
+            self.g_f64(20, pt[1]);
+        }
+    }
+
+    fn emit_hatch_pattern_line(&mut self, line: &HatchPatternLine) {
+        self.g_f64(53, deg(line.angle));
+        self.g_f64(43, line.base[0]);
+        self.g_f64(44, line.base[1]);
+        self.g_f64(45, line.offset[0]);
+        self.g_f64(46, line.offset[1]);
+        self.g(79, line.dashes.len());
+        for d in &line.dashes {
+            self.g_f64(49, *d);
+        }
+    }
+
+    fn emit_attribute(
+        &mut self,
+        handle: u64,
+        owner: u64,
+        common: &EntityCommon,
+        paper: bool,
+        e: &Attribute,
+    ) {
+        let name = if e.is_attdef { "ATTDEF" } else { "ATTRIB" };
+        self.begin_entity(name, handle, owner, common, paper);
+        self.g(100, "AcDbText");
+        self.g_f64(10, e.ins_pt.x);
+        self.g_f64(20, e.ins_pt.y);
+        self.g_f64(30, e.elevation);
+        self.g_f64(40, e.height);
+        self.g(1, &e.text_value);
+        if e.rotation != 0.0 {
+            self.g_f64(50, deg(e.rotation));
+        }
+        if (e.width_factor - 1.0).abs() > 1e-12 {
+            self.g_f64(41, e.width_factor);
+        }
+        if e.oblique_angle != 0.0 {
+            self.g_f64(51, deg(e.oblique_angle));
+        }
+        let style = e
+            .style
+            .and_then(|h| self.styles.get(&h).cloned())
+            .unwrap_or_else(|| "Standard".to_string());
+        self.g(7, style);
+        if e.generation != 0 {
+            self.g(71, e.generation);
+        }
+        if e.horiz_alignment != 0 {
+            self.g(72, e.horiz_alignment);
+        }
+        if e.alignment_pt.x != e.ins_pt.x || e.alignment_pt.y != e.ins_pt.y {
+            self.g_f64(11, e.alignment_pt.x);
+            self.g_f64(21, e.alignment_pt.y);
+            self.g_f64(31, e.elevation);
+        }
+        if e.thickness != 0.0 {
+            self.g_f64(39, e.thickness);
+        }
+        self.g_extrusion(&e.extrusion);
+        if e.is_attdef {
+            self.g(100, "AcDbAttributeDefinition");
+            if !e.prompt.is_empty() {
+                self.g(3, &e.prompt);
+            }
+        } else {
+            self.g(100, "AcDbAttribute");
+        }
+        self.g(2, &e.tag);
+        self.g(70, e.flags);
+        if e.field_length != 0 {
+            self.g(73, e.field_length);
+        }
+        if e.vert_alignment != 0 {
+            self.g(74, e.vert_alignment);
+        }
+        if e.is_locked {
+            self.g(280, 1);
+        }
+        if e.lock_position {
+            self.g(280, 1);
         }
     }
 

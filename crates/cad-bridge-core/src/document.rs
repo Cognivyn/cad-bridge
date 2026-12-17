@@ -560,8 +560,339 @@ pub struct Dictionary {
     pub itemhandles: Vec<u64>,
 }
 
+/// `SOLID` / `TRACE` entity (ODA spec §20.4.35 / §20.4.36).
+#[derive(Debug, Clone, PartialEq)]
+pub struct Solid {
+    /// Common entity fields.
+    pub common: EntityCommon,
+    /// Thickness (DXF 39).
+    pub thickness: f64,
+    /// Elevation, the Z of the four corners (DXF 38).
+    pub elevation: f64,
+    /// Four 2D corners (DXF 10..13).
+    pub corners: [[f64; 2]; 4],
+    /// Extrusion direction (DXF 210).
+    pub extrusion: Vec3,
+}
+
+/// `3DFACE` entity (ODA spec §20.4.32).
+#[derive(Debug, Clone, PartialEq)]
+pub struct Face3D {
+    /// Common entity fields.
+    pub common: EntityCommon,
+    /// Four 3D corners (DXF 10..13).
+    pub corners: [Vec3; 4],
+    /// Invisible edge flags (DXF 70).
+    pub invis_flags: i16,
+}
+
+/// Dimension variant payload (ODA spec §20.4.22–§20.4.29).
+#[derive(Debug, Clone, PartialEq)]
+pub enum DimensionKind {
+    /// Ordinate dimension (type 0x14).
+    Ordinate {
+        /// Definition point (DXF 10).
+        def_pt: Vec3,
+        /// Feature location point (DXF 13).
+        feature_location_pt: Vec3,
+        /// Leader endpoint (DXF 14).
+        leader_endpt: Vec3,
+        /// Extra flag byte (bit 0 = X-type, DXF 70 bit 6).
+        flag2: u8,
+    },
+    /// Rotated/linear dimension (type 0x15).
+    Linear {
+        /// First extension line point (DXF 13).
+        xline1_pt: Vec3,
+        /// Second extension line point (DXF 14).
+        xline2_pt: Vec3,
+        /// Definition point (DXF 10).
+        def_pt: Vec3,
+        /// Extension line rotation (DXF 52).
+        oblique_angle: f64,
+        /// Dimension line rotation (DXF 50).
+        dim_rotation: f64,
+    },
+    /// Aligned dimension (type 0x16).
+    Aligned {
+        /// First extension line point (DXF 13).
+        xline1_pt: Vec3,
+        /// Second extension line point (DXF 14).
+        xline2_pt: Vec3,
+        /// Definition point (DXF 10).
+        def_pt: Vec3,
+        /// Extension line rotation (DXF 50).
+        oblique_angle: f64,
+    },
+    /// 3-point angular dimension (type 0x17).
+    Angular3Pt {
+        /// Definition point (DXF 10).
+        def_pt: Vec3,
+        /// First extension line point (DXF 13).
+        xline1_pt: Vec3,
+        /// Second extension line point (DXF 14).
+        xline2_pt: Vec3,
+        /// Arc center point (DXF 15).
+        center_pt: Vec3,
+    },
+    /// 2-line angular dimension (type 0x18).
+    Angular2Ln {
+        /// First line start (DXF 13).
+        xline1start_pt: Vec3,
+        /// First line end (DXF 14).
+        xline1end_pt: Vec3,
+        /// Second line start (DXF 15).
+        xline2start_pt: Vec3,
+        /// Arc point (DXF 16).
+        xline2end_pt: [f64; 2],
+        /// Definition point (DXF 10).
+        def_pt: Vec3,
+    },
+    /// Radial dimension (type 0x19).
+    Radius {
+        /// Definition point (DXF 10).
+        def_pt: Vec3,
+        /// First arc point (DXF 15).
+        first_arc_pt: Vec3,
+        /// Leader length (DXF 40).
+        leader_len: f64,
+    },
+    /// Diametric dimension (type 0x1a).
+    Diameter {
+        /// First arc point (DXF 15).
+        first_arc_pt: Vec3,
+        /// Definition point (DXF 10).
+        def_pt: Vec3,
+        /// Leader length (DXF 40).
+        leader_len: f64,
+    },
+}
+
+/// `DIMENSION` entity (common dimension data + variant payload).
+#[derive(Debug, Clone, PartialEq)]
+pub struct Dimension {
+    /// Common entity fields.
+    pub common: EntityCommon,
+    /// Fixed DWG type number (0x14..=0x1a).
+    pub type_num: u16,
+    /// DXF group 70 dimension type (with block/arrow bits applied).
+    pub dim_type: i16,
+    /// Extrusion direction (DXF 210).
+    pub extrusion: Vec3,
+    /// Text midpoint (DXF 11).
+    pub text_midpt: [f64; 2],
+    /// Elevation (DXF 31).
+    pub elevation: f64,
+    /// User text (DXF 1).
+    pub user_text: String,
+    /// Text rotation (DXF 53).
+    pub text_rotation: f64,
+    /// Horizontal direction (DXF 51).
+    pub horiz_dir: f64,
+    /// Insertion scale.
+    pub ins_scale: Vec3,
+    /// Insertion rotation (DXF 54).
+    pub ins_rotation: f64,
+    /// Attachment point (R2000+, DXF 71).
+    pub attachment: i16,
+    /// Line spacing style (R2000+, DXF 72).
+    pub lspace_style: i16,
+    /// Line spacing factor (R2000+, DXF 41).
+    pub lspace_factor: f64,
+    /// Actual measurement (R2000+, DXF 42).
+    pub act_measurement: f64,
+    /// Flip arrow 1 (R2007+, DXF 74).
+    pub flip_arrow1: bool,
+    /// Flip arrow 2 (R2007+, DXF 75).
+    pub flip_arrow2: bool,
+    /// Clone insertion point (DXF 12).
+    pub clone_ins_pt: [f64; 2],
+    /// Variant-specific points.
+    pub kind: DimensionKind,
+    /// Dimension style handle (DXF 3).
+    pub dimstyle: Option<u64>,
+    /// Anonymous dimension block handle (DXF 2).
+    pub block: Option<u64>,
+}
+
+/// One edge of a HATCH boundary path (ODA spec §20.4.75).
+#[derive(Debug, Clone, PartialEq)]
+pub enum HatchEdge {
+    /// Line edge.
+    Line {
+        /// Start point.
+        start: [f64; 2],
+        /// End point.
+        end: [f64; 2],
+    },
+    /// Circular arc edge.
+    Arc {
+        /// Center.
+        center: [f64; 2],
+        /// Radius.
+        radius: f64,
+        /// Start angle (radians).
+        start_angle: f64,
+        /// End angle (radians).
+        end_angle: f64,
+        /// Counter-clockwise flag.
+        ccw: bool,
+    },
+    /// Elliptical arc edge.
+    Ellipse {
+        /// Center.
+        center: [f64; 2],
+        /// Major axis endpoint relative to center.
+        endpoint: [f64; 2],
+        /// Minor/major axis ratio.
+        ratio: f64,
+        /// Start angle.
+        start_angle: f64,
+        /// End angle.
+        end_angle: f64,
+        /// Counter-clockwise flag.
+        ccw: bool,
+    },
+    /// Spline edge.
+    Spline {
+        /// Degree.
+        degree: i32,
+        /// Rational flag.
+        rational: bool,
+        /// Periodic flag.
+        periodic: bool,
+        /// Knots.
+        knots: Vec<f64>,
+        /// Control points with optional weights.
+        control_points: Vec<([f64; 2], Option<f64>)>,
+        /// Fit points.
+        fit_points: Vec<[f64; 2]>,
+        /// Start tangent.
+        start_tangent: Option<[f64; 2]>,
+        /// End tangent.
+        end_tangent: Option<[f64; 2]>,
+    },
+}
+
+/// One HATCH boundary path (either edge list or polyline path).
+#[derive(Debug, Clone, PartialEq)]
+pub struct HatchPath {
+    /// Path flag (DXF 92); bit 2 means polyline path.
+    pub flag: i32,
+    /// Polyline path bulges-present flag (DXF 72).
+    pub bulges_present: bool,
+    /// Polyline path closed flag (DXF 73).
+    pub closed: bool,
+    /// Edge list (when flag bit 2 is clear).
+    pub edges: Vec<HatchEdge>,
+    /// Polyline vertices with optional bulge (when flag bit 2 is set).
+    pub polyline: Vec<([f64; 2], Option<f64>)>,
+    /// Boundary object handles (DXF 330).
+    pub boundary_handles: Vec<u64>,
+}
+
+/// One pattern definition line of a HATCH.
+#[derive(Debug, Clone, PartialEq)]
+pub struct HatchPatternLine {
+    /// Line angle (DXF 53).
+    pub angle: f64,
+    /// Base point (DXF 43/44).
+    pub base: [f64; 2],
+    /// Offset (DXF 45/46).
+    pub offset: [f64; 2],
+    /// Dash lengths (DXF 49).
+    pub dashes: Vec<f64>,
+}
+
+/// `HATCH` entity (ODA spec §20.4.75).
+#[derive(Debug, Clone, PartialEq)]
+pub struct Hatch {
+    /// Common entity fields.
+    pub common: EntityCommon,
+    /// Elevation (DXF 30).
+    pub elevation: f64,
+    /// Extrusion direction (DXF 210).
+    pub extrusion: Vec3,
+    /// Pattern name (DXF 2).
+    pub name: String,
+    /// Solid fill flag (DXF 70).
+    pub solid_fill: bool,
+    /// Associative flag (DXF 71).
+    pub associative: bool,
+    /// Boundary paths.
+    pub paths: Vec<HatchPath>,
+    /// Hatch style (DXF 75).
+    pub style: i16,
+    /// Pattern type (DXF 76).
+    pub pattern_type: i16,
+    /// Pattern angle (DXF 52).
+    pub angle: f64,
+    /// Pattern scale or spacing (DXF 41).
+    pub scale_spacing: f64,
+    /// Double hatch flag (DXF 77).
+    pub double_flag: bool,
+    /// Pattern definition lines.
+    pub pattern_lines: Vec<HatchPatternLine>,
+    /// Pixel size when any path has the derived flag (DXF 47).
+    pub pixel_size: f64,
+    /// Seed points (DXF 98 / 10).
+    pub seed_points: Vec<[f64; 2]>,
+}
+
+/// `ATTRIB` / `ATTDEF` entity (ODA spec §20.4.4 / §20.4.5).
+#[derive(Debug, Clone, PartialEq)]
+pub struct Attribute {
+    /// Common entity fields.
+    pub common: EntityCommon,
+    /// True for ATTDEF, false for ATTRIB.
+    pub is_attdef: bool,
+    /// Elevation.
+    pub elevation: f64,
+    /// Insertion point (DXF 10).
+    pub ins_pt: Vec3,
+    /// Alignment point (DXF 11).
+    pub alignment_pt: Vec3,
+    /// Extrusion direction (DXF 210).
+    pub extrusion: Vec3,
+    /// Thickness (DXF 39).
+    pub thickness: f64,
+    /// Oblique angle (DXF 51).
+    pub oblique_angle: f64,
+    /// Rotation (DXF 50).
+    pub rotation: f64,
+    /// Height (DXF 40).
+    pub height: f64,
+    /// Width factor (DXF 41).
+    pub width_factor: f64,
+    /// Text value (DXF 1).
+    pub text_value: String,
+    /// Generation flags (DXF 71).
+    pub generation: i16,
+    /// Horizontal alignment (DXF 72).
+    pub horiz_alignment: i16,
+    /// Vertical alignment (DXF 74).
+    pub vert_alignment: i16,
+    /// Text style handle (DXF 7).
+    pub style: Option<u64>,
+    /// Tag (DXF 2).
+    pub tag: String,
+    /// Prompt (ATTDEF only, DXF 3).
+    pub prompt: String,
+    /// Attribute flags (DXF 70): 1 invisible, 2 constant, 4 verify, 8 preset.
+    pub flags: u8,
+    /// Field length (DXF 73, unused).
+    pub field_length: i16,
+    /// Lock position flag (R2007+, DXF 280).
+    pub lock_position: bool,
+    /// Is locked in block (R2010+).
+    pub is_locked: bool,
+    /// Multi-line type (R2018+, 1 = single line).
+    pub mtext_type: u8,
+}
+
 /// Entity payload.
 #[derive(Debug, Clone, PartialEq)]
+#[allow(clippy::large_enum_variant)]
 pub enum Entity {
     /// `LINE`
     Line(Line),
@@ -593,6 +924,18 @@ pub enum Entity {
     Ellipse(Ellipse),
     /// `SPLINE`
     Spline(Spline),
+    /// `SOLID`
+    Solid(Solid),
+    /// `TRACE`
+    Trace(Solid),
+    /// `3DFACE`
+    Face3D(Face3D),
+    /// `DIMENSION`
+    Dimension(Dimension),
+    /// `HATCH`
+    Hatch(Hatch),
+    /// `ATTRIB` / `ATTDEF`
+    Attribute(Attribute),
 }
 
 impl Entity {
@@ -614,6 +957,12 @@ impl Entity {
             Entity::Point(e) => &e.common,
             Entity::Ellipse(e) => &e.common,
             Entity::Spline(e) => &e.common,
+            Entity::Solid(e) => &e.common,
+            Entity::Trace(e) => &e.common,
+            Entity::Face3D(e) => &e.common,
+            Entity::Dimension(e) => &e.common,
+            Entity::Hatch(e) => &e.common,
+            Entity::Attribute(e) => &e.common,
         }
     }
 
@@ -635,6 +984,12 @@ impl Entity {
             Entity::Point(e) => &mut e.common,
             Entity::Ellipse(e) => &mut e.common,
             Entity::Spline(e) => &mut e.common,
+            Entity::Solid(e) => &mut e.common,
+            Entity::Trace(e) => &mut e.common,
+            Entity::Face3D(e) => &mut e.common,
+            Entity::Dimension(e) => &mut e.common,
+            Entity::Hatch(e) => &mut e.common,
+            Entity::Attribute(e) => &mut e.common,
         }
     }
 
@@ -656,12 +1011,25 @@ impl Entity {
             Entity::Point(_) => "POINT",
             Entity::Ellipse(_) => "ELLIPSE",
             Entity::Spline(_) => "SPLINE",
+            Entity::Solid(_) => "SOLID",
+            Entity::Trace(_) => "TRACE",
+            Entity::Face3D(_) => "3DFACE",
+            Entity::Dimension(_) => "DIMENSION",
+            Entity::Hatch(_) => "HATCH",
+            Entity::Attribute(e) => {
+                if e.is_attdef {
+                    "ATTDEF"
+                } else {
+                    "ATTRIB"
+                }
+            }
         }
     }
 }
 
 /// Typed payload of a decoded object.
 #[derive(Debug, Clone, PartialEq)]
+#[allow(clippy::large_enum_variant)]
 pub enum ObjectKind {
     /// A graphical entity.
     Entity(Entity),
