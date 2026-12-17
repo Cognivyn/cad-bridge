@@ -126,6 +126,7 @@ present.
 - [`docs/architecture.md`](docs/architecture.md) — the 5-stage pipeline
 - [`docs/brmr.md`](docs/brmr.md) — back-reference mirror recovery
 - [`docs/spec-notes.md`](docs/spec-notes.md) — specification notes and known limitations
+- [`docs/validation.md`](docs/validation.md) — validation against real-world drawings
 
 ## Community and contributing
 
