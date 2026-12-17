@@ -1,0 +1,32 @@
+{
+  "name": "cad-bridge",
+  "version": "0.1.0",
+  "description": "Pure-Rust DWG to DXF converter \u00e2\u20ac\u201d Node.js API (napi-rs)",
+  "license": "MIT OR Apache-2.0",
+  "author": "Cognivyn Infrasys LLP and contributors",
+  "main": "index.js",
+  "types": "index.d.ts",
+  "files": [
+    "index.js",
+    "index.d.ts",
+    "README.md"
+  ],
+  "scripts": {
+    "build": "napi build --platform --release --manifest-path ../../crates/cad-bridge-node/Cargo.toml --output-dir .",
+    "test": "node --test test/*.test.js",
+    "lint": "node --check index.js && node --check test/scaffold.test.js",
+    "type-check": "node --check index.js",
+    "clean": "node -e \"const fs=require('node:fs');for(const f of ['cad-bridge.node','index.d.ts'])fs.rmSync(f,{force:true})\"",
+    "prepublishOnly": "napi prepublish -t npm"
+  },
+  "napi": {
+    "name": "cad-bridge"
+  },
+  "repository": {
+    "type": "git",
+    "url": "https://github.com/Cognivyn/cad-bridge.git"
+  },
+  "devDependencies": {
+    "@napi-rs/cli": "^3.12.0"
+  }
+}

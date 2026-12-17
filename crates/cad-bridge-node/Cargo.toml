@@ -1,0 +1,18 @@
+[package]
+name = "cad-bridge-node"
+version.workspace = true
+edition.workspace = true
+license.workspace = true
+repository.workspace = true
+description = "napi-rs Node.js binding for cad-bridge (built from M9)"
+
+[lib]
+crate-type = ["cdylib"]
+
+[dependencies]
+cad-bridge-core.workspace = true
+cad-bridge-dwg.workspace = true
+cad-bridge-dxf.workspace = true
+
+[features]
+node = []

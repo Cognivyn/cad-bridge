@@ -1,0 +1,7 @@
+// SPDX-License-Identifier: MIT OR Apache-2.0
+// Copyright (C) 2026 Cognivyn Infrasys LLP and contributors
+//
+// This file is part of cad-bridge (MIT OR Apache-2.0).
+// See NOTICE and docs/provenance.md for project provenance.
+
+//! cad-bridge-wasm crate. Filled in by the milestones.

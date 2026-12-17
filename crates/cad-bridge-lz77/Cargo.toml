@@ -1,0 +1,9 @@
+[package]
+name = "cad-bridge-lz77"
+version.workspace = true
+edition.workspace = true
+license.workspace = true
+repository.workspace = true
+description = "LZ77 decompression for DWG R18 (R2004) and R21 (R2007+) sections"
+
+[dependencies]

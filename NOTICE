@@ -1,0 +1,30 @@
+cad-bridge
+Copyright (C) 2026 Cognivyn Infrasys LLP and contributors
+
+This project is licensed under MIT OR Apache-2.0 (dual-licensed; choose either).
+The license texts are in LICENSE-MIT and LICENSE-APACHE.
+
+================================================================================
+Implementation basis
+================================================================================
+
+cad-bridge is an independent implementation written against the public file
+format specifications:
+
+- ODA Open Design Specification for .dwg files (v5.x), published by the Open
+  Design Alliance: https://www.opendesign.com/
+- Autodesk DXF Reference (group codes, section structure and entity records)
+
+No third-party source code, comments or tables are copied or translated in this
+repository. See docs/provenance.md for the specification-to-module map and the
+contribution rules.
+
+================================================================================
+Trademarks and affiliation
+================================================================================
+
+cad-bridge is not affiliated with, sponsored by, or endorsed by the Open Design
+Alliance or Autodesk, Inc.
+
+"AutoCAD", "DWG" and "DXF" are trademarks of Autodesk, Inc. These names are
+used only for identification and interoperability.

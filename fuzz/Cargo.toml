@@ -1,0 +1,47 @@
+[package]
+name = "cad-bridge-fuzz"
+version = "0.0.0"
+publish = false
+edition = "2021"
+license = "MIT OR Apache-2.0"
+
+[package.metadata]
+cargo-fuzz = true
+
+[dependencies]
+libfuzzer-sys = "0.4"
+cad-bridge-rs = { path = "../crates/cad-bridge-rs" }
+cad-bridge-lz77 = { path = "../crates/cad-bridge-lz77" }
+cad-bridge-bits = { path = "../crates/cad-bridge-bits" }
+cad-bridge-dwg = { path = "../crates/cad-bridge-dwg" }
+cad-bridge-core = { path = "../crates/cad-bridge-core" }
+
+[[bin]]
+name = "fuzz_rs_decode"
+path = "fuzz_targets/fuzz_rs_decode.rs"
+test = false
+doc = false
+
+[[bin]]
+name = "fuzz_lz77_r18"
+path = "fuzz_targets/fuzz_lz77_r18.rs"
+test = false
+doc = false
+
+[[bin]]
+name = "fuzz_lz77_r21"
+path = "fuzz_targets/fuzz_lz77_r21.rs"
+test = false
+doc = false
+
+[[bin]]
+name = "fuzz_container"
+path = "fuzz_targets/fuzz_container.rs"
+test = false
+doc = false
+
+[[bin]]
+name = "fuzz_bitreader"
+path = "fuzz_targets/fuzz_bitreader.rs"
+test = false
+doc = false

@@ -1,0 +1,20 @@
+[package]
+name = "cad-bridge-cli"
+version.workspace = true
+edition.workspace = true
+license.workspace = true
+repository.workspace = true
+description = "cad-bridge command line tool"
+
+[[bin]]
+name = "cad-bridge"
+path = "src/main.rs"
+
+[[bin]]
+name = "cb"
+path = "src/bin/cb.rs"
+
+[dependencies]
+cad-bridge-core.workspace = true
+cad-bridge-dwg.workspace = true
+cad-bridge-dxf.workspace = true

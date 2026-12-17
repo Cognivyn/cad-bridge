@@ -1,0 +1,33 @@
+[workspace]
+resolver = "2"
+exclude = ["fuzz"]
+members = [
+  "crates/cad-bridge-core",
+  "crates/cad-bridge-rs",
+  "crates/cad-bridge-lz77",
+  "crates/cad-bridge-bits",
+  "crates/cad-bridge-dwg",
+  "crates/cad-bridge-dxf",
+  "crates/cad-bridge-cli",
+  "crates/cad-bridge-node",
+  "crates/cad-bridge-wasm",
+  "crates/cad-bridge-python",
+]
+
+[workspace.package]
+version = "0.1.0"
+edition = "2021"
+license = "MIT OR Apache-2.0"
+repository = "https://github.com/Cognivyn/cad-bridge"
+
+[workspace.dependencies]
+cad-bridge-core = { path = "crates/cad-bridge-core" }
+cad-bridge-rs = { path = "crates/cad-bridge-rs" }
+cad-bridge-lz77 = { path = "crates/cad-bridge-lz77" }
+cad-bridge-bits = { path = "crates/cad-bridge-bits" }
+cad-bridge-dwg = { path = "crates/cad-bridge-dwg" }
+cad-bridge-dxf = { path = "crates/cad-bridge-dxf" }
+
+[profile.release]
+lto = "thin"
+codegen-units = 1

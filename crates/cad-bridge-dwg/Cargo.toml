@@ -1,0 +1,13 @@
+[package]
+name = "cad-bridge-dwg"
+version.workspace = true
+edition.workspace = true
+license.workspace = true
+repository.workspace = true
+description = "DWG physical container and object decoding"
+
+[dependencies]
+cad-bridge-core.workspace = true
+cad-bridge-bits.workspace = true
+cad-bridge-rs.workspace = true
+cad-bridge-lz77.workspace = true

@@ -1,0 +1,19 @@
+[package]
+name = "cad-bridge-python"
+version.workspace = true
+edition.workspace = true
+license.workspace = true
+repository.workspace = true
+description = "PyO3 Python binding for cad-bridge (built from M10)"
+
+[lib]
+name = "_core"
+crate-type = ["cdylib", "rlib"]
+
+[dependencies]
+cad-bridge-core.workspace = true
+cad-bridge-dwg.workspace = true
+cad-bridge-dxf.workspace = true
+
+[features]
+python = []

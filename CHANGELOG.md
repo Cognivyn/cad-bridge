@@ -1,0 +1,47 @@
+# Changelog
+
+All notable changes to this project are documented here. The format follows
+[Keep a Changelog](https://keepachangelog.com/en/1.1.0/) and the project uses
+milestone-based versioning from the project plan.
+
+## [0.1.0] — initial release
+
+### Added
+
+- **Monorepo scaffold** — Cargo workspace (`crates/`), Bun workspaces +
+  Turborepo (`packages/`, `package.json`, `turbo.json`, `bun.lock`), Python
+  package (`python/`, `pyproject.toml`), CI (fmt, clippy `-D warnings`,
+  workspace tests, rustdoc `-D warnings`, Bun/Turborepo job, Python scaffold),
+  `justfile`, dual MIT OR Apache-2.0 license, `NOTICE`,
+  `docs/provenance.md`, `CONTRIBUTING.md`, `CODE_OF_CONDUCT.md`, `SECURITY.md`.
+- **`cad-bridge-rs`** — GF(2⁸) Reed–Solomon (255,239) system / (255,251) data
+  codec implemented from ODA spec §5.13 (Berlekamp–Massey → Chien → Forney,
+  synthetic-division encoder, interleaved block decoding).
+- **`cad-bridge-lz77`** — separate `decompress_r18` (ODA spec §4.7) and
+  `decompress_r21` (ODA spec §5.10) translations with overlapping-copy
+  run-length extension.
+- **`cad-bridge-bits`** — MSB-first `BitReader` with the DWG bit codes
+  (`B/BB/4BITS/BS/BL/BLL/BD/DD/BT/MC/UMC/MS/H/CMC/TV/TU/T/BE/BOT`) from ODA
+  spec §2, with unit tests for each codec and boundary values.
+- **`cad-bridge-core`** — `DwgVersion` (R13–R2018), `Handle`, `CmColor`, the
+  document DOM (entities, tables, blocks, dictionaries) and **BRMR**
+  (Back-Reference Mirror Recovery) with chain/diamond/cycle/self-loop/no-parent
+  tests.
+- **`cad-bridge-dwg`** — physical container reader for R13–R2000 (section
+  locators), R2004/R2010+ (masked header, section page map, data section map,
+  compressed pages) and R2007 (Reed–Solomon header, pages map, sections map);
+  object-stream decoder for common entity/object data and handles, `LINE`,
+  `CIRCLE`, `ARC`, `LWPOLYLINE`, `POLYLINE_2D`, `VERTEX_2D`, `TEXT`, `MTEXT`,
+  `INSERT`, `BLOCK`, `ENDBLK`, `SEQEND`, `POINT`, `ELLIPSE`, `SPLINE`,
+  `LAYER`, `LTYPE`, `STYLE`, `BLOCK_HEADER` and `DICTIONARY`.
+- **`cad-bridge-dxf`** — ASCII DXF writer (HEADER, TABLES, BLOCKS, ENTITIES,
+  OBJECTS, EOF) with source-version `ACADVER`, table synthesis, BRMR-repaired
+  `330` owners and audit reporting.
+- **`cad-bridge-cli`** — `cad-bridge convert <dwg> [--dxf out] [--audit]`,
+  `audit`, `info`, `--version`; exit codes 0/1/2/3; `--pdf` returns
+  `Unsupported`.
+- **Bindings (scaffolds)** — `cad-bridge-node` (napi-rs), `cad-bridge-wasm`
+  (optional), `cad-bridge-python` (PyO3/maturin) crates and npm/Python package
+  layouts; binding implementations land in M9/M10.
+- **Tests** — Rust unit tests, fuzz targets (RS, LZ77 R18/R21, bitreader,
+  container), pytest + ezdxf integration audit for user-supplied fixtures.

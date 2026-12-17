@@ -1,0 +1,28 @@
+{
+  "name": "cad-bridge-monorepo",
+  "version": "0.1.0",
+  "private": true,
+  "license": "MIT OR Apache-2.0",
+  "packageManager": "bun@1.4.5",
+  "workspaces": [
+    "packages/*"
+  ],
+  "scripts": {
+    "build": "turbo run build && cargo build --release -p cad-bridge-cli",
+    "build:js": "turbo run build",
+    "test": "turbo run test && cargo test --workspace",
+    "test:js": "turbo run test",
+    "test:python": "python -m pytest tests/test_fixtures.py -q",
+    "lint": "turbo run lint && cargo clippy --workspace --all-targets -- -D warnings",
+    "lint:js": "turbo run lint",
+    "type-check": "turbo run type-check",
+    "format": "cargo fmt --all",
+    "format:check": "cargo fmt --all -- --check",
+    "clean": "turbo run clean && cargo clean",
+    "check": "bun run format:check && bun run lint && bun run type-check && bun run test",
+    "verify": "bun run check && bun run build"
+  },
+  "devDependencies": {
+    "turbo": "^2.11.17"
+  }
+}

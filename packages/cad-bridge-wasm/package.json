@@ -1,0 +1,20 @@
+{
+  "name": "cad-bridge-wasm",
+  "version": "0.1.0",
+  "description": "Browser WASM binding for cad-bridge (optional, post-v1.0)",
+  "license": "MIT OR Apache-2.0",
+  "author": "Cognivyn Infrasys LLP and contributors",
+  "main": "index.js",
+  "types": "index.d.ts",
+  "private": true,
+  "scripts": {
+    "test": "node --test test/*.test.js",
+    "lint": "node --check index.js && node --check test/scaffold.test.js",
+    "type-check": "node --check index.js",
+    "clean": "node -e \"const fs=require('node:fs');for(const f of ['pkg'])fs.rmSync(f,{recursive:true,force:true})\""
+  },
+  "repository": {
+    "type": "git",
+    "url": "https://github.com/Cognivyn/cad-bridge.git"
+  }
+}
