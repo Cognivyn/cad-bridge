@@ -23,9 +23,12 @@
   "napi": {
     "binaryName": "cad-bridge"
   },
+  "publishConfig": {
+    "access": "public"
+  },
   "repository": {
     "type": "git",
-    "url": "https://github.com/Cognivyn/cad-bridge.git"
+    "url": "git+https://github.com/Cognivyn/cad-bridge.git"
   },
   "devDependencies": {
     "@napi-rs/cli": "^3.12.0"

@@ -46,6 +46,10 @@ milestone-based versioning from the project plan.
 
 ### Changed
 
+- **npm publish workflow** — added root `publish:npm` script and
+  `publishConfig.access = public` on `packages/cad-bridge`; corrected
+  `docs/bindings.md` to use `./packages/cad-bridge` so npm treats it as a
+  directory and never tries to publish the private monorepo root.
 - **CLI JSON output** — `info --json` emits a machine-readable JSON document
   (`file`, `version`, `release`, `sections`, `objects`); `audit --json` is
   accepted explicitly; `convert --audit` without `--dxf` writes the JSON audit

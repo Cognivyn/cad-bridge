@@ -81,6 +81,9 @@ so `cargo test --workspace` does not require Python development libraries.
 
 1. `cargo publish -p <crate>` in dependency order (see `CHANGELOG.md` / M8):
    `core → rs → lz77 → bits → dxf → dwg → cli`.
-2. `bun run build:js && npm publish packages/cad-bridge` (the package ships the
-   built `*.node` addon; `prepublishOnly` rebuilds and tests).
+2. `bun run publish:npm` from the repo root (runs
+   `npm publish ./packages/cad-bridge --access public`; the `./` prefix is
+   required so npm treats the path as a directory rather than a GitHub
+   shorthand, and the private monorepo root is never published). The package
+   ships the built `*.node` addon; `prepublishOnly` rebuilds and tests.
 3. `maturin build --release && twine upload dist/*.whl` (or `maturin publish`).

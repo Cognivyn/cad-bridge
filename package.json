@@ -26,6 +26,7 @@
     "lint:rust": "cargo clippy --workspace --all-targets --locked -- -D warnings",
     "doc:rust": "cargo doc --workspace --no-deps --locked",
     "ci:js": "turbo run build test lint type-check",
+    "publish:npm": "npm publish ./packages/cad-bridge --access public",
     "prepare": "bun scripts/install-hooks.ts"
   },
   "devDependencies": {

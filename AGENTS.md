@@ -30,6 +30,7 @@ Still out of scope: WASM binding (post-v1.0) — `crates/cad-bridge-wasm` and
 | `bun run format` / `format:check` | `cargo fmt --all` / check only |
 | `bun run test:js` / `lint:js` / `type-check` / `build:js` | Turborepo tasks for `packages/*` (`build` runs `napi build --features node`) |
 | `bun run ci:js` | Single Turbo run: `build test lint type-check` |
+| `bun run publish:npm` | Publish `packages/cad-bridge` to npm (runs `prepublishOnly` build + tests) |
 | `bun run test:python` | Python binding tests + pytest/ezdxf fixture audit (needs `ezdxf`) |
 | `python -m maturin build --release` | Build the abi3 Python wheel into `dist/` (requires `maturin`) |
 | `python -m unittest discover -s tests/python -q` | Python binding tests (skip cleanly when `_core` is not built) |
