@@ -113,3 +113,15 @@ fuzz/                     cargo-fuzz targets (excluded from the Cargo workspace)
 - [`docs/bindings.md`](docs/bindings.md) — Node.js and Python binding APIs.
 - `cad-bridge info <file> --json` and `cad-bridge audit <file> --json` — JSON
   on stdout for agents and scripts.
+
+## Cognivyn harness
+
+**Only applies if `~/.cognivyn/vault` exists on your machine** (Cognivyn team setup). Teammates without the vault skip this section entirely — everything else in this file still applies.
+
+Vault scripts live at `~/.cognivyn/vault/scripts/` (all honor `COGNIVYN_VAULT` as the vault root). Three duties per session:
+
+- **Lessons** — before risky actions: `bun ~/.cognivyn/vault/scripts/lessons.ts brief --phase <start|spawn|commit|pr|cleanup>`. After a mistake: `lessons.ts add --trigger "…" --rule "…" --phase <phase>`.
+- **Audit** — mutating commands (`git push`, deploys, installs, `gh` writes) must run through `bun ~/.cognivyn/vault/scripts/cog.ts run --actor <you> --repo . -- <cmd>`. Read-only commands (`git status/diff/log`, `ls`, `grep`) run directly. Never edit `audit/events.jsonl`.
+- **Journal** — at session end: `bun ~/.cognivyn/vault/scripts/journal.ts log --agent <you> --track <revenue|rung1|rails|harness|lab|frozen-violation|admin> --topic "…" --artifacts "…" --duration <min>`. Never hand-edit `journal/`.
+
+On Windows, pass multi-word text to `cog.ts`-wrapped commands via script files (`pwsh -NoProfile -File <script>`), not inline quotes.
