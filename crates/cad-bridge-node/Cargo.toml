@@ -7,6 +7,7 @@ repository.workspace = true
 homepage.workspace = true
 keywords.workspace = true
 categories.workspace = true
+publish = false
 description = "napi-rs Node.js binding for cad-bridge (built from M9)"
 
 [lib]
