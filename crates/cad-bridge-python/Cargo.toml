@@ -3,19 +3,24 @@ name = "cad-bridge-python"
 version.workspace = true
 edition.workspace = true
 license.workspace = true
+readme.workspace = true
 repository.workspace = true
 homepage.workspace = true
 keywords.workspace = true
 categories.workspace = true
 publish = false
-description = "PyO3 Python binding for cad-bridge (built from M10)"
+description = "PyO3 Python binding for cad-bridge"
 
 [lib]
 name = "_core"
 crate-type = ["cdylib", "rlib"]
 
 [dependencies]
-# Binding dependencies are added when the implementation lands (M9/M10).
+cad-bridge-core.workspace = true
+cad-bridge-dwg.workspace = true
+cad-bridge-dxf.workspace = true
+pyo3 = { version = "0.30", optional = true, features = ["extension-module", "abi3-py310"] }
 
 [features]
-python = []
+default = []
+python = ["dep:pyo3"]

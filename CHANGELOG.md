@@ -8,6 +8,22 @@ milestone-based versioning from the project plan.
 
 ### Added
 
+- **M8 — crates.io release** — `cad-bridge-core`, `cad-bridge-rs`,
+  `cad-bridge-lz77`, `cad-bridge-bits`, `cad-bridge-dxf`, `cad-bridge-dwg` and
+  `cad-bridge-cli` v0.1.0 published to crates.io (versioned workspace deps,
+  inherited README, `publish = false` on binding scaffolds).
+- **M9 — Node.js binding** — napi-rs addon in `crates/cad-bridge-node`
+  (`--features node`) exporting `convertDwgToDxf(data)`, `auditDwg(data)` and
+  `version()`; `packages/cad-bridge` builds via `napi build --platform`
+  (generates `index.js`, `index.d.ts`, `*.node`) and ships the addon in the npm
+  tarball; tests cover conversion, audit, errors and fixtures.
+- **M10 — Python binding** — PyO3 extension `cad_bridge._core` in
+  `crates/cad-bridge-python` (`--features python`, abi3-py310) exporting
+  `convert_dwg_to_dxf`, `audit_dwg`, `AuditReport` (with `to_dict()`) and
+  `__version__`; maturin wheel builds, type stubs (`_core.pyi`, `py.typed`) and
+  binding tests.
+- **`docs/bindings.md`** — Node.js and Python API reference and release order.
+
 - **M6 entity coverage** — `SOLID`, `TRACE`, `3DFACE`, `HATCH` (edge and
   polyline paths, pattern lines, gradient block), `DIMENSION` (ordinate,
   linear, aligned, 3-point angular, 2-line angular, radius, diameter) and

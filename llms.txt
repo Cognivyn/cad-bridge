@@ -13,26 +13,42 @@
 - **Known limitations:** unsupported entity types (VIEWPORT, LAYOUT, LEADER, MLINE, XLINE, RAY, 3DSOLID, …) and class objects (type >= 500) are skipped in DXF output (their handles/owners are still decoded); VPORT/VIEW/UCS tables are emitted empty.
 - **BRMR:** Back-Reference Mirror Recovery repairs missing `330` owner handles from unique parent back-references and abstains when ambiguous or parentless.
 - **CLI:** `cad-bridge` (alias `cb`) with `convert`, `audit`, `info`; deterministic, non-interactive; exit codes 0 success, 1 parse error, 2 audit failure, 3 I/O error; JSON output on stdout.
-- **Bindings:** Node.js (napi-rs) and Python (PyO3/maturin) are scaffolded; the CLI and Rust crates are usable today.
+- **Registries:** Rust crates on crates.io (`cad-bridge-core`, `cad-bridge-rs`, `cad-bridge-lz77`, `cad-bridge-bits`, `cad-bridge-dwg`, `cad-bridge-dxf`, `cad-bridge-cli` 0.1.0); Node.js package `cad-bridge` on npm (napi-rs); Python package `cad-bridge` on PyPI (PyO3/maturin, abi3 ≥ 3.10).
+- **Bindings:** Node.js exports `convertDwgToDxf`, `auditDwg`, `version`; Python exports `convert_dwg_to_dxf`, `audit_dwg`, `AuditReport`, `__version__` — same decode/audit semantics as the CLI.
 
 ## Quick start
 
 ```sh
-# Build the CLI from source
-cargo build --release -p cad-bridge-cli
+# Install the CLI from crates.io
+cargo install cad-bridge-cli
 
 # Convert DWG to DXF with a JSON audit report on stdout
-./target/release/cad-bridge convert plan.dwg --dxf plan.dxf --audit
+cad-bridge convert plan.dwg --dxf plan.dxf --audit
 
 # Inspect metadata or audit owner handles as JSON
-./target/release/cad-bridge info plan.dwg --json
-./target/release/cad-bridge audit plan.dwg --json
+cad-bridge info plan.dwg --json
+cad-bridge audit plan.dwg --json
+```
+
+```js
+// Node.js (npm install cad-bridge)
+const { convertDwgToDxf, auditDwg } = require('cad-bridge');
+const dxf = convertDwgToDxf(require('node:fs').readFileSync('plan.dwg'));
+console.log(auditDwg(require('node:fs').readFileSync('plan.dwg')));
+```
+
+```python
+# Python (pip install cad-bridge)
+import cad_bridge
+dxf = cad_bridge.convert_dwg_to_dxf(open('plan.dwg','rb').read())
+print(cad_bridge.audit_dwg(open('plan.dwg','rb').read()).to_dict())
 ```
 
 ## Documentation
 
 - [README](https://github.com/Cognivyn/cad-bridge/blob/main/README.md): overview, status, supported versions, FAQ, development commands
 - [CLI reference and JSON schemas](https://github.com/Cognivyn/cad-bridge/blob/main/docs/cli.md): commands, flags, stdout/stderr contract, exit codes
+- [Library bindings](https://github.com/Cognivyn/cad-bridge/blob/main/docs/bindings.md): Node.js (napi-rs) and Python (PyO3/maturin) APIs
 - [Architecture](https://github.com/Cognivyn/cad-bridge/blob/main/docs/architecture.md): the 5-stage pipeline
 - [BRMR](https://github.com/Cognivyn/cad-bridge/blob/main/docs/brmr.md): owner-handle recovery rules
 - [Specification notes](https://github.com/Cognivyn/cad-bridge/blob/main/docs/spec-notes.md): interoperability notes and known limitations

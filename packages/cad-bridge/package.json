@@ -9,18 +9,19 @@
   "files": [
     "index.js",
     "index.d.ts",
-    "README.md"
+    "README.md",
+    "*.node"
   ],
   "scripts": {
-    "build": "napi build --platform --release --manifest-path ../../crates/cad-bridge-node/Cargo.toml --output-dir .",
+    "build": "napi build --platform --release --manifest-path ../../crates/cad-bridge-node/Cargo.toml --output-dir . --features node",
     "test": "node --test test/*.test.js",
-    "lint": "node --check index.js && node --check test/scaffold.test.js",
+    "lint": "node --check index.js && node --check test/*.test.js",
     "type-check": "node --check index.js",
-    "clean": "node -e \"const fs=require('node:fs');for(const f of ['cad-bridge.node','index.d.ts'])fs.rmSync(f,{force:true})\"",
-    "prepublishOnly": "napi prepublish -t npm"
+    "clean": "node -e \"const fs=require('node:fs');fs.rmSync('index.d.ts',{force:true});for(const f of fs.readdirSync('.'))if(f.endsWith('.node'))fs.rmSync(f,{force:true})\"",
+    "prepublishOnly": "npm run build && npm test"
   },
   "napi": {
-    "name": "cad-bridge"
+    "binaryName": "cad-bridge"
   },
   "repository": {
     "type": "git",

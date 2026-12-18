@@ -134,17 +134,22 @@ jobs:
       - run: bunx lefthook validate
       - run: bun run ci:js
 
-  # Python package scaffold check (stdlib only, no pip installs).
+  # Python binding: build the abi3 wheel with maturin, install it and run the
+  # binding tests (which exercise the compiled extension, not just the scaffold).
   python:
     name: python package
     needs: changes
     if: needs.changes.outputs.python == 'true' || needs.changes.outputs.ci == 'true'
     runs-on: ubuntu-latest
-    timeout-minutes: 5
+    timeout-minutes: 15
     steps:
       - uses: actions/checkout@v4
+      - uses: ./.github/actions/setup-rust
       - uses: actions/setup-python@v5
         with:
           python-version: ${{ env.PYTHON_VERSION }}
+      - run: python -m pip install --upgrade pip maturin
       - run: python -m compileall -q python/cad_bridge
+      - run: maturin build --release --out dist
+      - run: python -m pip install dist/*.whl
       - run: python -m unittest discover -s tests/python -q
