@@ -11,11 +11,12 @@ ASCII DXF output) with a CLI and scaffolded Node.js (napi-rs) and Python
 clean-room from the **ODA Open Design Specification for .dwg files** (v5.x) and
 the **Autodesk DXF Reference**.
 
-Working today: the Rust workspace crates, the `cad-bridge` / `cb` CLI
-(`convert`, `audit`, `info`, JSON output), tests and fuzz targets.
-Not implemented yet: crates.io publishing (M8), Node.js binding (M9) and Python
-binding (M10) — their crates/packages are scaffolds that fail with a clear
-message. Do not claim they work or invent APIs for them.
+Working today: the Rust workspace crates (published to crates.io as 0.1.0),
+the `cad-bridge` / `cb` CLI (`convert`, `audit`, `info`, JSON output), the
+Node.js binding (`packages/cad-bridge`, napi-rs, M9) and the Python binding
+(`python/cad_bridge`, PyO3/maturin, M10), plus tests and fuzz targets.
+Still out of scope: WASM binding (post-v1.0) — `crates/cad-bridge-wasm` and
+`packages/cad-bridge-wasm` remain scaffolds (`publish = false` / `private`).
 
 ## Commands (run from repo root)
 
@@ -27,10 +28,11 @@ message. Do not claim they work or invent APIs for them.
 | `bun run lint:rust` | `cargo clippy --workspace --all-targets --locked -- -D warnings` |
 | `bun run doc:rust` | `cargo doc --workspace --no-deps --locked` |
 | `bun run format` / `format:check` | `cargo fmt --all` / check only |
-| `bun run test:js` / `lint:js` / `type-check` / `build:js` | Turborepo tasks for `packages/*` |
+| `bun run test:js` / `lint:js` / `type-check` / `build:js` | Turborepo tasks for `packages/*` (`build` runs `napi build --features node`) |
 | `bun run ci:js` | Single Turbo run: `build test lint type-check` |
-| `bun run test:python` | pytest + ezdxf audit (needs local `fixtures/*.dwg`; requires `ezdxf`) |
-| `python -m unittest discover -s tests/python -q` | Python scaffold checks (stdlib only) |
+| `bun run test:python` | Python binding tests + pytest/ezdxf fixture audit (needs `ezdxf`) |
+| `python -m maturin build --release` | Build the abi3 Python wheel into `dist/` (requires `maturin`) |
+| `python -m unittest discover -s tests/python -q` | Python binding tests (skip cleanly when `_core` is not built) |
 | `cargo build --release -p cad-bridge-cli` | Build the CLI (`target/release/cad-bridge`) |
 
 Git hooks (lefthook): **pre-commit** runs rustfmt / JS lint / Python compile on
@@ -48,9 +50,9 @@ crates/cad-bridge-bits/   BitReader + DWG bit codes
 crates/cad-bridge-dwg/    Container reader + object decoding
 crates/cad-bridge-dxf/    ASCII DXF writer
 crates/cad-bridge-cli/    `cad-bridge` and `cb` binaries
-crates/cad-bridge-node/   napi-rs scaffold (M9)
-crates/cad-bridge-python/ PyO3 scaffold (M10)
-crates/cad-bridge-wasm/   wasm-bindgen scaffold (post-v1.0)
+crates/cad-bridge-node/   napi-rs Node.js binding (M9, `--features node`)
+crates/cad-bridge-python/ PyO3 Python binding (M10, `--features python`)
+crates/cad-bridge-wasm/   wasm-bindgen scaffold (post-v1.0, publish = false)
 packages/                 Bun workspace JS packages
 python/                   Python package root
 docs/                     architecture, BRMR, spec notes, validation, CLI reference
@@ -100,13 +102,14 @@ fuzz/                     cargo-fuzz targets (excluded from the Cargo workspace)
 - Add telemetry, network calls or file uploads — conversion is local and
   offline by design.
 - Commit `fixtures/*.dwg` or any real customer drawing.
-- Invent public APIs, CLI flags or package exports for unbuilt milestones
-  (M8–M10).
+- Invent public APIs, CLI flags or package exports beyond the documented
+  surfaces (`docs/cli.md`, `docs/bindings.md`).
 - Bypass hooks in CI; fix the code or use the documented skip env for WIP.
 
 ## Machine-readable surfaces
 
 - [`llms.txt`](llms.txt) — concise project summary and links for LLM/agent use.
 - [`docs/cli.md`](docs/cli.md) — CLI reference and JSON output schemas.
+- [`docs/bindings.md`](docs/bindings.md) — Node.js and Python binding APIs.
 - `cad-bridge info <file> --json` and `cad-bridge audit <file> --json` — JSON
   on stdout for agents and scripts.

@@ -3,18 +3,18 @@
   "tasks": {
     "build": {
       "dependsOn": ["^build"],
-      "inputs": ["index.js", "package.json", "README.md", "../../crates/cad-bridge-node/**"],
-      "outputs": ["*.node"]
+      "inputs": ["package.json", "README.md", "../../crates/cad-bridge-node/**", "../../Cargo.toml", "../../Cargo.lock"],
+      "outputs": ["*.node", "index.js", "index.d.ts"]
     },
     "test": {
-      "dependsOn": [],
+      "dependsOn": ["build"],
       "inputs": ["index.js", "test/**", "package.json"]
     },
     "lint": {
-      "inputs": ["index.js", "test/**", "package.json"]
+      "inputs": ["index.js", "index.d.ts", "test/**", "package.json"]
     },
     "type-check": {
-      "inputs": ["index.js", "package.json"]
+      "inputs": ["index.js", "index.d.ts", "package.json"]
     },
     "clean": {
       "cache": false

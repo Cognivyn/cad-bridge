@@ -34,9 +34,9 @@ projects.
 | M5 | BRMR audit + `--audit` | done |
 | M6 | HATCH, SPLINE, ELLIPSE, DIMENSION | done (plus SOLID/TRACE/3DFACE/ATTRIB/ATTDEF) |
 | M7 | Integration + structural test harness | done (ezdxf audit + unit/snapshot tests) |
-| M8 | Rust v1.0 | pending (crate not yet published) |
-| M9 | Node.js API | pending (after M8) |
-| M10 | Python API | pending (after M8) |
+| M8 | Rust v1.0 | done (published to crates.io as 0.1.0) |
+| M9 | Node.js API | done (napi-rs binding, npm package `cad-bridge`) |
+| M10 | Python API | done (PyO3/maturin binding, PyPI package `cad-bridge`) |
 | M11 | Optional WASM | out of scope for v1.0 |
 
 ### Known limitations (v0.1 core)
@@ -50,16 +50,48 @@ projects.
 
 ## Quick start
 
-Build the CLI from source (crates are not yet published — milestone M8):
+Install the CLI from crates.io:
 
 ```sh
-cargo build --release -p cad-bridge-cli
-./target/release/cad-bridge convert plan.dwg --dxf plan.dxf --audit
-./target/release/cad-bridge info plan.dwg --json
-./target/release/cad-bridge audit plan.dwg --json
+cargo install cad-bridge-cli
+cad-bridge convert plan.dwg --dxf plan.dxf --audit
+cad-bridge info plan.dwg --json
+cad-bridge audit plan.dwg --json
 ```
 
-After M8: `cargo install cad-bridge-cli` (binary `cad-bridge`, alias `cb`).
+Or build from source: `cargo build --release -p cad-bridge-cli` (binary
+`target/release/cad-bridge`, alias `cb`).
+
+### Node.js
+
+```sh
+npm install cad-bridge
+```
+
+```js
+const fs = require('node:fs');
+const { convertDwgToDxf, auditDwg } = require('cad-bridge');
+
+const dwg = fs.readFileSync('plan.dwg');
+fs.writeFileSync('plan.dxf', convertDwgToDxf(dwg));
+console.log(auditDwg(dwg)); // { scanned, repaired, abstainedAmbiguous, abstainedNoParent, missingOwnerHandles }
+```
+
+### Python
+
+```sh
+pip install cad-bridge
+```
+
+```python
+import cad_bridge
+
+dwg = open("plan.dwg", "rb").read()
+open("plan.dxf", "wb").write(cad_bridge.convert_dwg_to_dxf(dwg))
+print(cad_bridge.audit_dwg(dwg).to_dict())
+```
+
+Full binding APIs: [`docs/bindings.md`](docs/bindings.md).
 
 ## CLI
 
@@ -139,9 +171,10 @@ exists and abstains when ambiguous or parentless. See
 
 ### Are the Node.js and Python APIs available?
 
-Not yet. The npm and Python packages are scaffolds; the Node.js binding (M9)
-and Python binding (M10) land after crates.io publication (M8). The CLI and
-Rust crates are usable today.
+Yes. `npm install cad-bridge` gives you `convertDwgToDxf(data)` and
+`auditDwg(data)`; `pip install cad-bridge` gives you
+`convert_dwg_to_dxf(data)` and `audit_dwg(data)`. Both wrap the same Rust
+core and are offline like the CLI — see [`docs/bindings.md`](docs/bindings.md).
 
 ## For AI agents and LLM crawlers
 
@@ -151,6 +184,7 @@ Rust crates are usable today.
   agents (also imported by [`CLAUDE.md`](CLAUDE.md)).
 - [`docs/cli.md`](docs/cli.md) — non-interactive CLI contract with JSON output
   schemas for `info --json`, `audit` and `convert --audit`.
+- [`docs/bindings.md`](docs/bindings.md) — Node.js and Python binding APIs.
 
 ## Repository layout
 
@@ -169,9 +203,9 @@ crates/
   cad-bridge-dwg/     Container + object decoding
   cad-bridge-dxf/     ASCII DXF writer
   cad-bridge-cli/     binary `cad-bridge` (alias `cb`)
-  cad-bridge-node/    napi-rs cdylib (M9)
-  cad-bridge-wasm/    wasm-bindgen cdylib (optional)
-  cad-bridge-python/  PyO3 cdylib (M10)
+  cad-bridge-node/    napi-rs Node.js binding (`--features node`)
+  cad-bridge-wasm/    wasm-bindgen cdylib (optional, post-v1.0 scaffold)
+  cad-bridge-python/  PyO3 Python binding (`--features python`)
 packages/             npm packages
 python/               Python package root
 fixtures/             test corpus (fetched on demand, not redistributed)
@@ -190,12 +224,13 @@ bun install                 # Bun workspaces + Turborepo + lefthook git hooks
 bun run test:js             # turbo run test (JS packages)
 bun run lint:js             # turbo run lint
 bun run type-check          # turbo run type-check
-bun run build:js            # turbo run build (napi addon scaffold)
+bun run build:js            # turbo run build (napi addon: *.node + index.js + index.d.ts)
 bun run test                # turbo run test + cargo test --workspace
 bun run lint                # turbo run lint + cargo clippy -D warnings
 bun run check               # format:check + lint + type-check + test
 bun run verify              # check + build
-bun run test:python         # pytest + ezdxf audit (needs fixtures/*.dwg)
+bun run test:python         # Python binding tests + pytest/ezdxf audit (needs fixtures/*.dwg)
+python -m maturin build --release   # build the Python wheel into dist/
 ```
 
 `bun install` installs [lefthook](https://github.com/evilmartins/lefthook) git
